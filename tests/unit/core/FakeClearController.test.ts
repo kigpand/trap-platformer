@@ -41,6 +41,8 @@ describe('GameController fake clear', () => {
     expect(play).toHaveBeenCalledWith('clear');
     expect(localStorage.getItem('trap-runner:best:v2:1')).toBeNull();
     expect(Object.keys(localStorage).some((k) => k.startsWith('trap-runner:ghost:'))).toBe(false); // 고스트도 저장하지 않는다
+    expect(last().splitSummary).toEqual({ improved: 1, sumOfBest: expect.any(Number) }); // 구간 기록도 진짜였다면 보였을 요약을 보여 주고
+    expect(Object.keys(localStorage).some((k) => k.startsWith('trap-runner:splits:'))).toBe(false); // 저장하지 않는다
     controller.dispose();
   });
 

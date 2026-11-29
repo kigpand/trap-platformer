@@ -6,6 +6,7 @@ import { World, type DeathCauseKind, type DeathStatKind, type GameSnapshot } fro
 import { LEVELS, type Level } from '../world/level';
 import { isInView, isWithinHearing } from '../world/viewport';
 import { encodePose, ghostKey, ghostPoseAt, loadGhost, loadGhostEnabled, MAX_GHOST_FRAMES, pruneStaleGhosts, saveGhostEnabled, saveGhostIfFaster, type Ghost } from './ghostStore';
+import { loadSplits, mergeSplits, roundSplit, saveSplits, segmentCount, segmentTimes, sumOfBest, type Splits } from './splitStore';
 import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, loadDeathLog, recordDeath, type DeathLog } from './deathLogStore';
 // 클리어 시간과 최소 사망 수는 서로 다른 런에서 나올 수 있어 따로 갱신한다.
 export interface BestRecord { time: number; deaths: number }
@@ -21,6 +22,11 @@ export interface HudSnapshot extends Omit<GameSnapshot, 'x' | 'y' | 'grounded'> 
   debugDeaths: { total: number; kinds: Partial<Record<DeathStatKind, number>> } | null;
   // 고스트 보기를 켰는지, 지금 레벨에 저장된 고스트가 있는지(일시정지 창의 고스트 버튼).
   ghostEnabled: boolean; ghostAvailable: boolean;
+  // 체크포인트 구간 기록(core/splitStore.ts). split은 방금 끝낸 구간(체크포인트에 처음 닿은 뒤 런 시간 SPLIT_SHOW_SECONDS 동안 — HUD 알림):
+  // segment는 1부터, delta는 저장된 그 구간 최고와의 차이(기록이 없으면 null). splitSummary는 클리어 창에서만: 이번 런이 새로 세운 구간 수와
+  // 구간 최고의 합(모든 구간에 기록이 있을 때만). 전체 구간 수는 내보내지 않는다 — "3 / 8"에서 클리어하면 가짜 클리어(#14)가 드러난다.
+  split: { segment: number; time: number; delta: number | null } | null;
+  splitSummary: { improved: number; sumOfBest: number | null } | null;
   paused: boolean; muted: boolean; volume: number;
   level: number; levelCount: number; best: BestRecord | null; bests: (BestRecord | null)[]; newRecord: boolean;
   levelDeaths: (Partial<Record<DeathStatKind, number>> | null)[];
@@ -30,6 +36,7 @@ const CRUSH_DEATHS: ReadonlySet<DeathCauseKind | null> = new Set(['fallingCeilin
 const MUTED_STORAGE_KEY = 'trap-runner:muted';
 const VOLUME_STORAGE_KEY = 'trap-runner:volume';
 const DEFAULT_VOLUME = 0.8;
+export const SPLIT_SHOW_SECONDS = 3;
 // 레벨별 최고 기록 저장 키. 맵 3배 확장으로 길어진 레벨은 예전(짧은 맵) 기록을 깰 수 없어 v2 키로 새로 시작한다
 // (docs/history.md 약올리는 함정 5번). 예전 키('trap-runner:best', 'trap-runner:best:2'·':3')는 더 읽지 않는다.
 const bestStorageKey = (levelIndex: number): string => `trap-runner:best:v2:${levelIndex + 1}`;
@@ -92,6 +99,11 @@ export class GameController {
   private ghostEnabled: boolean;
   private ghostFrames: number[] = [];
   private lastRunTime = 0;
+  // 구간 기록: 레벨마다 저장된 구간 최고, 이번 런에서 구간이 시작된 런 시간(0번은 스폰), HUD 알림, 클리어 창 요약.
+  private splitBests: Splits[];
+  private reached: (number | null)[] = [];
+  private lastSplit: { segment: number; time: number; delta: number | null; at: number } | null = null;
+  private splitSummary: HudSnapshot['splitSummary'] = null;
   // #14 가짜 클리어 중 보여 줄 "진짜였다면"의 기록 화면(저장하지 않는다). world.fakeClear가 있을 때만 쓴다.
   private fakePreview: { best: BestRecord; improved: boolean } | null = null;
   constructor(
@@ -109,6 +121,8 @@ export class GameController {
     pruneStaleGhosts(levels);
     this.ghosts = levels.map((level, i) => loadGhost(level, i));
     this.ghostEnabled = loadGhostEnabled();
+    this.splitBests = levels.map((level, i) => loadSplits(level, i));
+    this.startRun();
     this.renderer = new CanvasRenderer(canvas);
     this.syncDeathLog();
     this.sound.muted = loadMuted();
@@ -128,10 +142,14 @@ export class GameController {
         if (state.input.restartPressed) this.newRecord = false;
         this.world.update(dt, state.input);
       }
+      // 런이 새로 시작하면(R·다음 레벨 — 런 시간이 줄어듦) 이번 런의 고스트 프레임·구간 기록을 비운다.
+      if (this.world.runTime < this.lastRunTime) this.startRun();
+      this.lastRunTime = this.world.runTime;
       this.recordGhostFrame();
       for (const event of this.world.drainEvents()) {
+        if (event === 'checkpoint') this.recordSplit();
         if (event === 'clear') {
-          if (this.world.fakeClear) this.fakePreview = this.previewClear();
+          if (this.world.fakeClear) { this.fakePreview = this.previewClear(); this.splitSummary = this.previewFakeSplits(); }
           else this.recordClear();
         }
         if (event === 'death' && this.world.lastDeath) {
@@ -170,6 +188,9 @@ export class GameController {
       ghostEnabled: this.ghostEnabled, ghostAvailable: this.ghosts[this.levelIndex] !== null, paused: this.paused, muted: this.sound.muted, volume: this.sound.volume,
       level: this.levelIndex + 1, levelCount: this.levels.length, best: bests[this.levelIndex], bests, newRecord: preview ? preview.improved : this.newRecord,
       levelDeaths,
+      split: this.lastSplit && !world.cleared && this.world.runTime - this.lastSplit.at < SPLIT_SHOW_SECONDS
+        ? { segment: this.lastSplit.segment, time: this.lastSplit.time, delta: this.lastSplit.delta } : null,
+      splitSummary: world.cleared ? this.splitSummary : null,
     };
     const serialized = JSON.stringify(snapshot);
     if (serialized !== this.lastSnapshot) { this.lastSnapshot = serialized; this.onSnapshot(snapshot); }
@@ -220,23 +241,59 @@ export class GameController {
   }
   // 일시정지 창의 "고스트 켜기/끄기". 설정은 브라우저에 저장한다.
   toggleGhost(): void { this.ghostEnabled = !this.ghostEnabled; saveGhostEnabled(this.ghostEnabled); this.publishSnapshot(); }
-  // 이번 런을 런 시간 2스텝마다 한 프레임씩 기록한다. 런이 새로 시작하면(R·다음 레벨 — 런 시간이 줄어듦) 비우고, 사망은 런을
-  // 끊지 않으므로 이어서 기록한다(고스트도 같은 자리에서 죽고 체크포인트로 돌아간다). 클리어 뒤에는 런 시간이 멈춰 더 쌓이지 않는다.
+  private startRun(): void {
+    this.ghostFrames = [];
+    this.reached = Array.from({ length: segmentCount(this.levels[this.levelIndex]) }, (_, k) => (k === 0 ? 0 : null));
+    this.lastSplit = null;
+    this.splitSummary = null;
+  }
+  // 이번 런을 런 시간 2스텝마다 한 프레임씩 기록한다. 사망은 런을 끊지 않으므로 이어서 기록한다(고스트도 같은 자리에서 죽고
+  // 체크포인트로 돌아간다). 클리어 뒤에는 런 시간이 멈춰 더 쌓이지 않는다.
   private recordGhostFrame(): void {
     const t = this.world.runTime;
-    if (t < this.lastRunTime) this.ghostFrames = [];
-    this.lastRunTime = t;
     const step = Math.round(t * 60);
     if (step === 0) return;
     const pose = encodePose(this.world.player);
     while (this.ghostFrames.length / 3 <= Math.floor(step / 2) && this.ghostFrames.length < MAX_GHOST_FRAMES * 3) this.ghostFrames.push(...pose);
+  }
+  // 체크포인트에 이번 런에서 처음 닿으면 그 체크포인트에서 끝나는 구간을 잰다. 되돌아가 다시 닿은 체크포인트와 클리어한 뒤는 세지 않는다.
+  private recordSplit(): void {
+    const cp = this.world.activeCheckpoint;
+    if (!cp || this.world.cleared) return;
+    const k = this.levels[this.levelIndex].checkpoints.findIndex((c) => c.respawnX === cp.x && c.respawnY === cp.y);
+    if (k < 0 || this.reached[k + 1] !== null) return;
+    const t = this.world.runTime;
+    this.reached[k + 1] = t;
+    const start = this.reached[k];
+    if (start === null) return; // 앞 체크포인트를 건너뛰었다 — 이 구간은 잴 수 없다
+    const time = roundSplit(t - start);
+    const best = this.splitBests[this.levelIndex][k];
+    this.lastSplit = { segment: k + 1, time, delta: best === null ? null : roundSplit(time - best), at: t };
+  }
+  // 이번 런으로 클리어하면 될 구간 기록(저장소를 다시 읽어 합친 뒤 비교 — previewClear와 같은 이유).
+  private knownSplits(): Splits {
+    const i = this.levelIndex;
+    return mergeSplits(this.splitBests[i], loadSplits(this.levels[i], i)).best;
+  }
+  private previewSplits(): { best: Splits; summary: NonNullable<HudSnapshot['splitSummary']> } {
+    const { best, improved } = mergeSplits(this.knownSplits(), segmentTimes(this.reached, this.world.runTime));
+    return { best, summary: { improved, sumOfBest: sumOfBest(best) } };
+  }
+  // 가짜 클리어(#14)의 요약: 진짜 클리어처럼 보이게, 마지막으로 닿은 체크포인트 → 가짜 깃발을 마지막 구간으로 본다(그 구간은 저장된
+  // 최고가 없어 늘 새 기록). 저장하지 않는다.
+  private previewFakeSplits(): NonNullable<HudSnapshot['splitSummary']> {
+    const last = this.reached.reduce<number>((j, t, k) => (t === null ? j : k), 0);
+    const run = segmentTimes(this.reached.slice(0, last + 1), this.world.runTime);
+    const { best, improved } = mergeSplits(this.knownSplits().slice(0, last), run.slice(0, last));
+    const final = run[last];
+    return { improved: improved + (final === null ? 0 : 1), sumOfBest: final === null ? null : sumOfBest([...best, final]) };
   }
   private syncDeathLog(): void { this.renderer.loggedDeaths = this.deathLogs[this.levelIndex].marks; }
   private debugDeaths(): { total: number; kinds: Partial<Record<DeathStatKind, number>> } {
     const { kinds } = this.deathLogs[this.levelIndex];
     return { total: Object.values(kinds).reduce((sum, n) => sum + n, 0), kinds };
   }
-  private restartRun(): void { this.world.reset(); this.newRecord = false; }
+  private restartRun(): void { this.world.reset(); this.newRecord = false; this.startRun(); }
   // 이번 런으로 클리어하면 될 기록. 다른 탭이 그사이 더 좋은 기록을 저장했을 수 있다 — 시작 시 읽은 기록만 믿으면 더 나쁜
   // 기록으로 덮어쓰고 NEW RECORD!까지 띄운다. 비교·저장 직전에 저장소를 다시 읽어 합친다.
   private previewClear(): { best: BestRecord; improved: boolean } {
@@ -255,6 +312,10 @@ export class GameController {
     // 고스트는 이 브라우저에 저장된 고스트보다 빠를 때만 바꾼다(최고 기록과 따로 — 다른 탭의 기록은 고스트가 없을 수 있다).
     const run: Ghost = { time: this.world.snapshot().time, frames: [...this.ghostFrames] };
     if (run.frames.length > 0) this.ghosts[i] = saveGhostIfFaster(this.levels[i], i, run);
+    const splits = this.previewSplits();
+    this.splitSummary = splits.summary;
+    this.splitBests = this.splitBests.map((b, j) => (j === i ? splits.best : b));
+    if (splits.summary.improved > 0) saveSplits(this.levels[i], i, splits.best);
   }
   // 클리어한 레벨에서만 다음 레벨로 넘어간다(버튼·N 키 공통). 마지막 레벨 뒤에는 레벨 1로 돌아가 처음부터 한다.
   // 새 레벨은 새 World로 시작하므로 시간·사망 수·체크포인트도 새로 센다. 다음 레벨 요청은 "이제 플레이하겠다"는
@@ -267,6 +328,7 @@ export class GameController {
     this.levelIndex = (this.levelIndex + 1) % this.levels.length;
     if (this.levelIndex === 0) this.levelDeaths = this.levels.map(() => null); // 완료 화면에서 레벨 1로 돌아가면 새 판
     this.world = new World(this.levels[this.levelIndex]);
+    this.startRun();
     this.syncDeathLog();
     this.newRecord = false;
     this.paused = false;

@@ -74,6 +74,8 @@ test('a fake clear looks real, and "next level" drops the floor instead of advan
   await expect(page.getByRole('button', { name: '다음 레벨 (N)' })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('레벨 1 클리어!');
   await expect(page.getByRole('region', { name: '이번 런에서 당한 함정' })).toContainText('한 번도 안 당했어요!'); // 당한 함정 통계도 진짜처럼
+  // 구간 기록도 진짜 클리어처럼: 체크포인트 3개 + 마지막 체크포인트 → 깃발, 합은 이번 런 시간과 맞는다(전체 구간 수는 보이지 않는다)
+  await expect(clearDialog.locator('.split-summary')).toHaveText(/^구간 최고 4개 갱신 · 구간 최고 합 \d+\.\ds$/);
 
   // N을 누르면 다음 레벨 대신 바닥이 꺼져 떨어진다. 레벨은 그대로이고 기록도 저장하지 않는다.
   await page.keyboard.press('KeyN');
