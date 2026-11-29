@@ -29,6 +29,25 @@ function RunMedal({ levelIndex, time, deaths }: { levelIndex: number; time: numb
   );
 }
 
+// 체크포인트 구간 기록(docs/game-design.md "기록"): 구간 시간과 저장된 그 구간 최고와의 차이. 차이가 0이면 같은 기록(갱신 아님).
+const formatDelta = (delta: number): string => `${delta < 0 ? '−' : '+'}${Math.abs(delta).toFixed(1)}`;
+function SplitToast({ split }: { split: NonNullable<HudSnapshot['split']> }) {
+  const faster = split.delta === null || split.delta < 0;
+  return (
+    <p className={`split-toast${faster ? ' is-faster' : ' is-slower'}`}>
+      <span>구간 {split.segment}</span> <b>{split.time.toFixed(1)}s</b>{' '}
+      <span className="split-delta">{split.delta === null ? '첫 기록' : formatDelta(split.delta)}</span>
+    </p>
+  );
+}
+function SplitSummary({ summary }: { summary: NonNullable<HudSnapshot['splitSummary']> }) {
+  return (
+    <p className="split-summary">
+      구간 최고 {summary.improved}개 갱신{summary.sumOfBest !== null && <> · 구간 최고 합 <b>{summary.sumOfBest.toFixed(1)}s</b></>}
+    </p>
+  );
+}
+
 // 클리어·완료 창의 "이번 런에서 당한 함정". 많이 당한 순서.
 function DeathRanking({ ranking }: { ranking: ReturnType<typeof rankDeaths> }) {
   return (
@@ -48,7 +67,7 @@ function DeathRanking({ ranking }: { ranking: ReturnType<typeof rankDeaths> }) {
 export default function App() {
   const [snapshot, setSnapshot] = useState<HudSnapshot>({
     debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, runDeathsByKind: {},
-    paused: false, muted: false, volume: 0.8, level: 1, levelCount: 1, best: null, bests: [], newRecord: false, levelDeaths: [],
+    paused: false, muted: false, volume: 0.8, level: 1, levelCount: 1, best: null, bests: [], newRecord: false, levelDeaths: [], split: null, splitSummary: null,
   });
   const [announcement, setAnnouncement] = useState('');
   const game = useRef<GameHandle>(null);
@@ -141,6 +160,7 @@ export default function App() {
               </button>
             </div>
           </section>
+          {snapshot.split && !snapshot.cleared && <SplitToast split={snapshot.split} />}
           {/* 일시정지 창: 클리어 화면이 떠 있으면 그 창이 우선이다(정지 중 클리어 창은 그대로 보인다). */}
           {snapshot.paused && !snapshot.cleared && (
             <div className="overlay">
@@ -183,6 +203,7 @@ export default function App() {
                   <div><dt><SkullIcon />떨어짐</dt><dd>{snapshot.runDeaths}</dd></div>
                   <div><dt><TrophyIcon />최고</dt><dd>{snapshot.best ? `${snapshot.best.time.toFixed(1)}s / ${snapshot.best.deaths}` : '—'}</dd></div>
                 </dl>
+                {snapshot.splitSummary && <SplitSummary summary={snapshot.splitSummary} />}
                 <DeathRanking ranking={deathRanking} />
                 <div className="panel-actions">
                   <button type="button" className="primary" onClick={() => game.current?.nextLevel()}>다음 레벨 (N)</button>

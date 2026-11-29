@@ -97,3 +97,10 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 .level-records .medal{margin:0 8px 0 0}
 
 .button-note{font-weight:400;font-size:12px;color:#9ca8b8}
+/* 체크포인트 구간 기록(HUD 알림·클리어 창 요약) */
+.split-toast{position:absolute;z-index:1;top:58px;left:50%;transform:translateX(-50%);margin:0;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:999px;background:rgba(9,14,25,.62);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#c7d2dd;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:split-in .18s ease-out}
+.split-toast b{color:#f5f7fa}.split-toast .split-delta{font-weight:700}.split-toast.is-faster .split-delta{color:#86efac}.split-toast.is-slower .split-delta{color:#fca5a5}
+@keyframes split-in{from{opacity:0;transform:translate(-50%,-6px)}}
+@media(prefers-reduced-motion:reduce){.split-toast{animation:none}}
+@media(max-width:620px){.split-toast{top:36px;height:24px;font-size:11px;padding:0 10px}}
+.split-summary{margin:-4px 0 14px;font-size:13px;color:#9ca8b8}.split-summary b{color:#f5f7fa}

@@ -16,7 +16,7 @@ const { default: App } = await import('../../src/App');
 
 const base: HudSnapshot = {
   debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 5, runDeaths: 0, deathKind: null, runDeathsByKind: {},
-  paused: false, muted: false, volume: 0.8, level: 1, levelCount: 3, best: null, bests: [null, null, null], newRecord: false, levelDeaths: [null, null, null],
+  paused: false, muted: false, volume: 0.8, level: 1, levelCount: 3, best: null, bests: [null, null, null], newRecord: false, levelDeaths: [null, null, null], split: null, splitSummary: null,
 };
 
 describe('App announcements', () => {
@@ -249,6 +249,31 @@ describe('App debug HUD', () => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     await act(async () => { push({ ...base, cleared: true }); });
     expect(container.querySelector('[role="dialog"][aria-label="레벨 클리어"]')?.contains(document.activeElement)).toBe(false);
+    await act(async () => { root.unmount(); });
+  });
+
+  it('shows the segment notice with the gap to the best, and a segment summary in the clear window', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => { root.render(createElement(App)); });
+    const toast = () => container.querySelector('.split-toast');
+    expect(toast()).toBeNull();
+    await act(async () => { push({ ...base, split: { segment: 2, time: 12.43, delta: -0.81 } }); });
+    expect(toast()?.textContent).toBe('구간 2 12.4s −0.8');
+    expect(toast()?.classList.contains('is-faster')).toBe(true);
+    await act(async () => { push({ ...base, split: { segment: 3, time: 9, delta: 1.25 } }); });
+    expect(toast()?.textContent).toContain('+1.3');
+    expect(toast()?.classList.contains('is-slower')).toBe(true);
+    await act(async () => { push({ ...base, split: { segment: 1, time: 5, delta: null } }); });
+    expect(toast()?.textContent).toContain('첫 기록');
+    await act(async () => { push({ ...base, cleared: true, splitSummary: { improved: 3, sumOfBest: 118.24 } }); });
+    expect(toast()).toBeNull();
+    const dialog = container.querySelector('[role="dialog"][aria-label="레벨 클리어"]');
+    expect(dialog?.querySelector('.split-summary')?.textContent).toBe('구간 최고 3개 갱신 · 구간 최고 합 118.2s');
+    await act(async () => { push({ ...base, cleared: true, splitSummary: { improved: 0, sumOfBest: null } }); });
+    expect(container.querySelector('.split-summary')?.textContent).toBe('구간 최고 0개 갱신');
     await act(async () => { root.unmount(); });
   });
 });

@@ -28,6 +28,15 @@ describe('level placement rules (every level)', () => {
     }
   });
 
+  it('lists checkpoints in course order with distinct respawn points (checkpoint splits count segments in this order)', () => {
+    // 구간 기록(core/splitStore.ts)은 체크포인트 배열 순서를 코스 순서로 보고, 저장된 체크포인트를 부활 위치로 찾는다.
+    for (const [i, level] of LEVELS.entries()) {
+      const xs = level.checkpoints.map((cp) => cp.zone.x);
+      expect(xs, `level ${i + 1}`).toEqual([...xs].sort((a, b) => a - b));
+      expect(new Set(level.checkpoints.map((cp) => `${cp.respawnX},${cp.respawnY}`)).size, `level ${i + 1}`).toBe(level.checkpoints.length);
+    }
+  });
+
   it('shows each fake safe zone on screen right after respawning at the checkpoint before it', () => {
     // 코덱스 리뷰: 레벨 3 체크포인트 3(3200)에서 재시작하면 가짜 안전지대(3920)가 화면 밖이라, 사망 원인 표시를
     // 재시작 화면에서 바로 볼 수 없었다. 이 규칙은 가짜 안전지대 앞에 건너뛸 수 없는 체크포인트를 두는 이유다.
