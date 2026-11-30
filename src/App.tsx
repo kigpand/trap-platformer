@@ -48,6 +48,38 @@ function SplitSummary({ summary }: { summary: NonNullable<HudSnapshot['splitSumm
   );
 }
 
+// 일시정지 창의 구간 기록 표: 이번 런의 구간 시간과 저장된 구간 최고(기록이 있는 구간만 — GameController의 splitTable).
+function SplitTable({ table }: { table: NonNullable<HudSnapshot['splitTable']> }) {
+  return (
+    <section className="split-table" aria-label="구간 기록">
+      <h3>구간 기록</h3>
+      {table.rows.length === 0 ? (
+        <p>아직 기록이 없어요. 체크포인트를 지나면 구간 시간이 쌓여요.</p>
+      ) : (
+        <table>
+          <thead><tr><th scope="col">구간</th><th scope="col">이번 런</th><th scope="col">최고</th></tr></thead>
+          <tbody>
+            {table.rows.map((row) => {
+              const delta = row.run !== null && row.best !== null ? row.run - row.best : null;
+              return (
+                <tr key={row.segment}>
+                  <th scope="row">{row.segment}</th>
+                  <td>
+                    {row.run === null ? '—' : `${row.run.toFixed(1)}s`}
+                    {delta !== null && <span className={`split-delta ${delta < 0 ? 'is-faster' : 'is-slower'}`}> {formatDelta(delta)}</span>}
+                  </td>
+                  <td>{row.best === null ? '—' : `${row.best.toFixed(1)}s`}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          {table.sumOfBest !== null && <tfoot><tr><th scope="row" colSpan={2}>구간 최고 합</th><td>{table.sumOfBest.toFixed(1)}s</td></tr></tfoot>}
+        </table>
+      )}
+    </section>
+  );
+}
+
 // 클리어·완료 창의 "이번 런에서 당한 함정". 많이 당한 순서.
 function DeathRanking({ ranking }: { ranking: ReturnType<typeof rankDeaths> }) {
   return (
@@ -67,7 +99,7 @@ function DeathRanking({ ranking }: { ranking: ReturnType<typeof rankDeaths> }) {
 export default function App() {
   const [snapshot, setSnapshot] = useState<HudSnapshot>({
     debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, runDeathsByKind: {},
-    paused: false, muted: false, volume: 0.8, level: 1, levelCount: 1, best: null, bests: [], newRecord: false, levelDeaths: [], split: null, splitSummary: null,
+    paused: false, muted: false, volume: 0.8, level: 1, levelCount: 1, best: null, bests: [], newRecord: false, levelDeaths: [], split: null, splitSummary: null, splitTable: null,
   });
   const [announcement, setAnnouncement] = useState('');
   const game = useRef<GameHandle>(null);
@@ -188,6 +220,7 @@ export default function App() {
                     onPointerUp={(event) => event.currentTarget.blur()}
                   />
                 </label>
+                {snapshot.splitTable && <SplitTable table={snapshot.splitTable} />}
               </section>
             </div>
           )}

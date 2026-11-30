@@ -16,7 +16,7 @@ const { default: App } = await import('../../src/App');
 
 const base: HudSnapshot = {
   debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 5, runDeaths: 0, deathKind: null, runDeathsByKind: {},
-  paused: false, muted: false, volume: 0.8, level: 1, levelCount: 3, best: null, bests: [null, null, null], newRecord: false, levelDeaths: [null, null, null], split: null, splitSummary: null,
+  paused: false, muted: false, volume: 0.8, level: 1, levelCount: 3, best: null, bests: [null, null, null], newRecord: false, levelDeaths: [null, null, null], split: null, splitSummary: null, splitTable: null,
 };
 
 describe('App announcements', () => {
@@ -274,6 +274,27 @@ describe('App debug HUD', () => {
     expect(dialog?.querySelector('.split-summary')?.textContent).toBe('구간 최고 3개 갱신 · 구간 최고 합 118.2s');
     await act(async () => { push({ ...base, cleared: true, splitSummary: { improved: 0, sumOfBest: null } }); });
     expect(container.querySelector('.split-summary')?.textContent).toBe('구간 최고 0개 갱신');
+    await act(async () => { root.unmount(); });
+  });
+
+  it('shows the segment table in the pause window with this run, the best, the gap and the sum', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => { root.render(createElement(App)); });
+    const table = () => container.querySelector('[role="dialog"][aria-label="일시정지"] [aria-label="구간 기록"]');
+    await act(async () => { push({ ...base, paused: true, splitTable: { rows: [], sumOfBest: null } }); });
+    expect(table()?.textContent).toContain('아직 기록이 없어요');
+    await act(async () => {
+      push({ ...base, paused: true, splitTable: { rows: [{ segment: 1, run: 4.2, best: 4.5 }, { segment: 2, run: 6.1, best: 5.9 }, { segment: 3, run: null, best: 7 }], sumOfBest: 17.4 } });
+    });
+    const rows = [...(table()?.querySelectorAll('tbody tr') ?? [])].map((tr) => tr.textContent);
+    expect(rows).toEqual(['14.2s −0.34.5s', '26.1s +0.25.9s', '3—7.0s']);
+    expect(table()?.querySelector('tbody tr .split-delta')?.classList.contains('is-faster')).toBe(true);
+    expect(table()?.querySelector('tfoot')?.textContent).toBe('구간 최고 합17.4s');
+    await act(async () => { push({ ...base, paused: true, splitTable: { rows: [{ segment: 1, run: 4.2, best: null }], sumOfBest: null } }); });
+    expect(table()?.querySelector('tfoot')).toBeNull();
     await act(async () => { root.unmount(); });
   });
 });

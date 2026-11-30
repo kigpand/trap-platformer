@@ -6,7 +6,7 @@ import { World, type DeathCauseKind, type DeathStatKind, type GameSnapshot } fro
 import { LEVELS, type Level } from '../world/level';
 import { isInView, isWithinHearing } from '../world/viewport';
 import { encodePose, ghostKey, ghostPoseAt, loadGhost, loadGhostEnabled, MAX_GHOST_FRAMES, pruneStaleGhosts, saveGhostEnabled, saveGhostIfFaster, type Ghost } from './ghostStore';
-import { loadSplits, mergeSplits, roundSplit, saveSplits, segmentCount, segmentTimes, sumOfBest, type Splits } from './splitStore';
+import { loadSplits, mergeSplits, roundSplit, saveSplits, segmentCount, segmentTimes, splitKey, sumOfBest, type Splits } from './splitStore';
 import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, loadDeathLog, recordDeath, type DeathLog } from './deathLogStore';
 // 클리어 시간과 최소 사망 수는 서로 다른 런에서 나올 수 있어 따로 갱신한다.
 export interface BestRecord { time: number; deaths: number }
@@ -27,6 +27,10 @@ export interface HudSnapshot extends Omit<GameSnapshot, 'x' | 'y' | 'grounded'> 
   // 구간 최고의 합(모든 구간에 기록이 있을 때만). 전체 구간 수는 내보내지 않는다 — "3 / 8"에서 클리어하면 가짜 클리어(#14)가 드러난다.
   split: { segment: number; time: number; delta: number | null } | null;
   splitSummary: { improved: number; sumOfBest: number | null } | null;
+  // 일시정지 창의 구간 기록 표(정지 중에만): 이번 런의 구간 시간이나 저장된 최고가 있는 구간만 — 기록 없는 구간까지 늘어놓으면 전체 구간 수가
+  // 드러나 가짜 클리어(#14)가 들킨다. 저장은 진짜 클리어로만 하니, 처음 클리어하기 전에는 이번 런에서 지난 구간만 보인다.
+  // sumOfBest는 모든 구간에 최고가 있을 때만.
+  splitTable: { rows: { segment: number; run: number | null; best: number | null }[]; sumOfBest: number | null } | null;
   paused: boolean; muted: boolean; volume: number;
   level: number; levelCount: number; best: BestRecord | null; bests: (BestRecord | null)[]; newRecord: boolean;
   levelDeaths: (Partial<Record<DeathStatKind, number>> | null)[];
@@ -191,6 +195,7 @@ export class GameController {
       split: this.lastSplit && !world.cleared && this.world.runTime - this.lastSplit.at < SPLIT_SHOW_SECONDS
         ? { segment: this.lastSplit.segment, time: this.lastSplit.time, delta: this.lastSplit.delta } : null,
       splitSummary: world.cleared ? this.splitSummary : null,
+      splitTable: this.paused && !world.cleared ? this.splitTable() : null,
     };
     const serialized = JSON.stringify(snapshot);
     if (serialized !== this.lastSnapshot) { this.lastSnapshot = serialized; this.onSnapshot(snapshot); }
@@ -213,6 +218,14 @@ export class GameController {
     // 다른 탭이 누적 사망 기록을 바꾸면(사망·지우기) 다시 읽는다 — 이 탭도 사망할 때마다 저장소를 다시 읽어 더하므로 덮어쓰지 않는다.
     const g = this.levels.findIndex((level, j) => ghostKey(level, j) === event.key);
     if (g >= 0) { this.ghosts[g] = loadGhost(this.levels[g], g); this.publishSnapshot(); return; }
+    // 다른 탭이 구간 기록을 저장하면 합친다(일시정지 창의 표·HUD 알림의 비교 기준).
+    const sp = this.levels.findIndex((level, j) => splitKey(level, j) === event.key);
+    if (sp >= 0) {
+      const merged = mergeSplits(this.splitBests[sp], loadSplits(this.levels[sp], sp)).best;
+      this.splitBests = this.splitBests.map((b, j) => (j === sp ? merged : b));
+      this.publishSnapshot();
+      return;
+    }
     const d = this.levels.findIndex((level, j) => deathLogKey(level, j) === event.key);
     if (d >= 0) {
       this.deathLogs[d] = loadDeathLog(this.levels[d], d);
@@ -271,6 +284,12 @@ export class GameController {
     this.lastSplit = { segment: k + 1, time, delta: best === null ? null : roundSplit(time - best), at: t };
   }
   // 이번 런으로 클리어하면 될 구간 기록(저장소를 다시 읽어 합친 뒤 비교 — previewClear와 같은 이유).
+  private splitTable(): NonNullable<HudSnapshot['splitTable']> {
+    const best = this.splitBests[this.levelIndex];
+    const run = segmentTimes(this.reached, null);
+    const rows = run.map((t, k) => ({ segment: k + 1, run: t, best: best[k] ?? null })).filter((row) => row.run !== null || row.best !== null);
+    return { rows, sumOfBest: sumOfBest(best) };
+  }
   private knownSplits(): Splits {
     const i = this.levelIndex;
     return mergeSplits(this.splitBests[i], loadSplits(this.levels[i], i)).best;

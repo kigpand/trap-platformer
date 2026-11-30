@@ -104,3 +104,9 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 
 @media(prefers-reduced-motion:reduce){.split-toast{animation:none}}
 @media(max-width:620px){.split-toast{top:36px;height:24px;font-size:11px;padding:0 10px}}
 .split-summary{margin:-4px 0 14px;font-size:13px;color:#9ca8b8}.split-summary b{color:#f5f7fa}
+.split-table{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);text-align:left}
+.split-table h3{margin:0 0 6px;font-size:13px;color:#9ca8b8;font-weight:600}.split-table p{margin:0;font-size:13px}
+.split-table table{width:100%;border-collapse:collapse;font-size:13px;color:#c7d2dd}
+.split-table th,.split-table td{padding:3px 4px;text-align:right;font-weight:400}.split-table th:first-child{text-align:left;color:#9ca8b8}
+.split-table thead th{font-size:12px;color:#9ca8b8}.split-table tfoot th,.split-table tfoot td{border-top:1px solid rgba(255,255,255,.1);padding-top:6px;color:#f5f7fa;font-weight:700}
+.split-table .split-delta{font-size:12px;font-weight:700}.split-table .is-faster{color:#86efac}.split-table .is-slower{color:#fca5a5}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ghostKey } from '../../src/game/core/ghostStore';
+import { splitKey } from '../../src/game/core/splitStore';
 import { LEVELS } from '../../src/game/world/level';
 
 // POSITION·GROUNDED는 B(충돌 박스 표시)를 켰을 때만 HUD에 보인다. 키 리스너가 붙기 전에 누른 B는 사라지므로
@@ -330,6 +331,20 @@ test('turns the ghost on from the pause menu, remembers it, and notes when the l
   await openMenu();
   await expect(ghostButton).toHaveText('고스트 끄기');
   await expect(ghostButton).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('lists the saved segment bests in the pause menu, with their sum', async ({ page }) => {
+  // 레벨 1의 구간은 체크포인트 7개 + 목표 = 8개. 저장된 구간 최고를 넣어 두고(키는 게임 모듈로 계산) 일시정지 창의 표를 본다.
+  const bests = [4, 5.5, 6, 7.25, 8, 9, 10, 11];
+  expect(bests.length).toBe(LEVELS[0].checkpoints.length + 1);
+  await page.goto('/');
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [splitKey(LEVELS[0], 0), JSON.stringify(bests)]);
+  await page.reload();
+  await page.getByRole('button', { name: '일시정지/재개 (P)' }).click();
+  const table = page.getByRole('dialog', { name: '일시정지' }).getByRole('region', { name: '구간 기록' });
+  await expect(table.locator('tbody tr')).toHaveCount(8);
+  await expect(table.locator('tbody tr').first()).toHaveText('1—4.0s');
+  await expect(table.locator('tfoot')).toHaveText('구간 최고 합60.8s');
 });
 
 test('picks up a best record saved in another tab right away', async ({ page, context }) => {

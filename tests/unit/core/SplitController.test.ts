@@ -136,4 +136,36 @@ describe('GameController checkpoint splits', () => {
     expect(Object.keys(localStorage).some((k) => k.startsWith('trap-runner:splits:'))).toBe(false);
     controller.dispose();
   });
+
+  it('lists in the pause window only segments with a time this run or a saved best, with the sum once every segment has a best', () => {
+    const { controller, step, key, last, runToGoal } = start();
+    expect(last().splitTable).toBeNull(); // 정지 중에만
+    controller.togglePause();
+    expect(last().splitTable).toEqual({ rows: [], sumOfBest: null }); // 아직 아무 구간도 — 기록 없는 구간은 늘어놓지 않는다
+    controller.togglePause();
+    key('ArrowRight', true);
+    for (let i = 0; i < 200 && !last().split; i++) step();
+    key('ArrowRight', false);
+    const first = last().split?.time ?? 0;
+    controller.togglePause();
+    expect(last().splitTable).toEqual({ rows: [{ segment: 1, run: first, best: null }], sumOfBest: null }); // 이번 런에서 지난 구간만(전체 수가 드러나지 않음)
+    controller.togglePause();
+    controller.restart();
+    runToGoal();
+    const best = loadSplits(level, 0);
+    controller.restart();
+    controller.togglePause();
+    expect(last().splitTable?.rows).toEqual(best.map((b, k) => ({ segment: k + 1, run: null, best: b })));
+    expect(last().splitTable?.sumOfBest).toBeCloseTo(best.reduce<number>((a, t) => a + (t ?? 0), 0), 6);
+    controller.dispose();
+  });
+
+  it('merges segments another tab saved into the pause table', () => {
+    const { controller, last } = start();
+    localStorage.setItem(splitKeyOf(), JSON.stringify([0.5, null, 2]));
+    window.dispatchEvent(new StorageEvent('storage', { key: splitKeyOf() }));
+    controller.togglePause();
+    expect(last().splitTable?.rows).toEqual([{ segment: 1, run: null, best: 0.5 }, { segment: 3, run: null, best: 2 }]);
+    controller.dispose();
+  });
 });
