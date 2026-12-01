@@ -360,6 +360,16 @@ describe('CanvasRenderer timed solids', () => {
     for (let y = 500; y < 520; y++) for (let x = 320; x < 480; x++) expect(after.get(`${x},${y}`), `${x},${y}`).toBe(before.get(`${x + 1},${y}`)); // 왼쪽으로 1px
   });
 
+  it('draws a fake pit exactly like a real pit (hidden floor and spikes are not drawn)', () => {
+    const sides = [{ x: 0, y: 500, width: 300, height: 120 }, { x: 420, y: 500, width: 1580, height: 120 }];
+    const real = new World(testLevel({ solids: sides }));
+    const fake = new World(testLevel({ solids: sides, fakePits: [{ floor: { x: 300, y: 500, width: 120, height: 120 }, spikes: { x: 300, y: 380, width: 120, height: 80 } }] }));
+    const area = { x: 280, y: 360, width: 160, height: 260 };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    expect(pixels(renderFills(fake), area)).toEqual(pixels(renderFills(real), area));
+    now.mockRestore();
+  });
+
   it('flashes the rhythm platform before it vanishes and leaves a ghost while it is gone', () => {
     const rect = { x: 300, y: 500, width: 80, height: 20 };
     const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 200, height: 120 }], rhythmPlatforms: [{ rect, period: 2, onDuration: 1.2, offset: 0 }] }));

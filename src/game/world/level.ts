@@ -41,6 +41,9 @@ export interface ShutterDoor { door: Rect; trigger: Rect; floorY: number }
 // 들리는 다리(#35): bridge는 구덩이 위에 놓인(내려온) 다리. 트리거에 들어서면 건너편(오른쪽) 끝을 축으로 세워져 구덩이가 드러나고,
 // 잠시 뒤 다시 내려온다(World의 BRIDGE_UP_TIME).
 export interface Drawbridge { bridge: Rect; trigger: Rect }
+// 가짜 구덩이(#37): floor는 구덩이처럼 비어 보이는 자리의 보이지 않는 바닥(물리 솔리드 — 그리지 않음), spikes는 그 위 점프 높이의
+// 숨은 가시(닿으면 즉사, 그리지 않음). 걸어서 지나가면 가시 아래로 지나간다.
+export interface FakePit { floor: Rect; spikes: Rect }
 // 박자 발판(#27): 목숨이 시작된 뒤 t초에 ((t + offset) mod period) < onDuration이면 나타나 있다(솔리드).
 export interface RhythmPlatform { rect: Rect; period: number; onDuration: number; offset: number }
 // 화살 발사대(#26): trigger에 처음 들어온 뒤 화살마다 delay초에 경고, 0.4초 뒤 fromX(화살 왼쪽 끝)에서 나타나 toX를 향해
@@ -113,6 +116,7 @@ export interface Level {
   descendingCeilings: readonly DescendingCeiling[]; // #25 내려오는 천장
   shutterDoors: readonly ShutterDoor[]; // #34 내려오는 셔터 문
   drawbridges: readonly Drawbridge[]; // #35 들리는 다리
+  fakePits: readonly FakePit[]; // #37 가짜 구덩이
   rhythmPlatforms: readonly RhythmPlatform[]; // #27 박자 발판
   arrowTraps: readonly ArrowTrap[]; // #26 화살 발사대
   mirrorEnemies: readonly MirrorEnemy[]; // #29 따라 뛰는 적
@@ -619,7 +623,8 @@ export const LEVEL_4: Level = defineLevel({
     { x: 11640, y: 470, width: 10, height: 30 }, // 세 번째 착지 발판 위 장애물 셋
     { x: 11810, y: 470, width: 10, height: 30 },
     { x: 11870, y: 470, width: 10, height: 30 },
-    { x: 12100, y: 500, width: 800, height: 120 }, // G7 숨겨진 블록(12900-12980)
+    { x: 12100, y: 500, width: 500, height: 120 }, // 12600-12720: 가짜 구덩이(#37 — 보이지 않는 바닥, 아래 fakePits)
+    { x: 12720, y: 500, width: 180, height: 120 }, // G7 숨겨진 블록(12900-12980)
     { x: 12980, y: 500, width: 120, height: 120 }, // 13100-13300 낙하 발판 구덩이
     { x: 13300, y: 500, width: 1400, height: 120 }, // 기습 적 → G8 도망가는 발판 구덩이(14700-14960)
     { x: 14960, y: 500, width: 980, height: 120 }, // 스프링, 15940-16040은 날려버리는 점프가 떨어뜨리는 뒤쪽 구덩이
@@ -705,6 +710,9 @@ export const LEVEL_4: Level = defineLevel({
   // 숨은 컨베이어 바닥(#36, 2026-12-01): 체크포인트 2(8450) 뒤 구덩이(8620-8720) 너머. 바닥처럼 보이지만 왼쪽으로 330px/s(달리기보다 빠름)로
   // 밀어 구덩이로 되돌린다 — 구덩이를 뛰어 건너 착지하자마자 한 번 더 뛰어 넘는다.
   hiddenConveyors: [{ rect: { x: 8720, y: 500, width: 200, height: 20 }, speed: -330 }],
+  // 가짜 구덩이(#37, 2026-12-01): 체크포인트 3(12450) 바로 뒤. 구덩이처럼 비어 보이지만 바닥이 있고, 뛰어 넘으면 그 위 숨은 가시에 닿는다 —
+  // 걸어서 지나간다(해법은 숨겨진 블록 앞 12860까지 그냥 달린다).
+  fakePits: [{ floor: { x: 12600, y: 500, width: 120, height: 120 }, spikes: { x: 12600, y: 380, width: 120, height: 80 } }],
   // 바람 구간: 5구간(무거운 신발·착지 예측 가시) 뒤 넓은 구덩이(9500-9700) 위. 돌덩이가 나타나는 자리(10260)보다 앞이다.
   windZones: [{ zone: { x: 9480, y: 250, width: 240, height: 370 }, lift: 800 }],
   // 한쪽 통과 발판: 진흙 너머 도망가는 발판 앞 평지(14380-14500) 위 70px. 끝에서 내려와 도망가는 발판 앞 점프 자리까지 착지할 거리를 둔다.
@@ -748,6 +756,7 @@ export function hillColumns(h: Hill): Rect[] {
 }
 
 // 움직이지 않는 지형 전체(바닥·블록, 파이프, 언덕 기둥). World가 충돌·지지 확인에 함께 쓴다.
+// 가짜 구덩이(#37)의 바닥도 물리 솔리드다(렌더러는 level.solids만 바닥으로 그려 구덩이처럼 보인다).
 export function staticSolids(level: Level): Rect[] {
-  return [...level.solids, ...level.pipes, ...level.hills.flatMap(hillColumns)];
+  return [...level.solids, ...level.pipes, ...level.hills.flatMap(hillColumns), ...level.fakePits.map((f) => f.floor)];
 }

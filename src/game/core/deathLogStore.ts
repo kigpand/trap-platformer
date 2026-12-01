@@ -15,7 +15,7 @@ const KEY_PREFIX = 'trap-runner:deaths:v1:';
 // 나중에 Level에 더한 필드는 비어 있으면 해시에서 뺀다 — 빈 필드가 생긴 것만으로 그 함정이 없는 레벨의 해시가 바뀌면, 배치가
 // 그대로인데도 저장된 누적 사망 기록·고스트·구간 기록을 더 읽지 못한다(Codex 리뷰, 2026-12-01). 새 Level 필드는 여기에 더한다 —
 // 빠뜨리면 deathLogStore.test.ts의 고정 해시 테스트가 실패한다.
-const ADDED_LEVEL_FIELDS: ReadonlySet<string> = new Set(['shutterDoors', 'drawbridges', 'hiddenConveyors']);
+const ADDED_LEVEL_FIELDS: ReadonlySet<string> = new Set(['shutterDoors', 'drawbridges', 'hiddenConveyors', 'fakePits']);
 export function levelHash(level: Level): string {
   return textHash(JSON.stringify(level, function (this: unknown, key: string, value: unknown) {
     return this === level && ADDED_LEVEL_FIELDS.has(key) && Array.isArray(value) && value.length === 0 ? undefined : value;
