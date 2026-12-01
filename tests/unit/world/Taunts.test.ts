@@ -94,6 +94,14 @@ describe('death cause kinds and taunts', () => {
     expect(world.taunt?.repeat).toBe(1);
   });
 
+  it('does not count deaths after the real clear toward the repeat line (no run marks then)', () => {
+    const world = new World(testLevel({ solids: [ground], goal: { x: 100, y: 440, width: 40, height: 60 }, popUpSpikes: [{ spikes: { x: 400, y: 476, width: 40, height: 24 }, trigger: { x: 340, y: 400, width: 60, height: 100 } }] }));
+    standAt(world, 100);
+    world.update(dt, idle);
+    expect(world.cleared).toBe(true);
+    for (let i = 0; i < 2; i++) { standAt(world, 390); dieUntil(world); expect(world.taunt?.repeat).toBe(1); }
+  });
+
   it('does not taunt a plain pit fall with no trap involved', () => {
     const world = new World(LEVEL_2);
     world.player.x = 420; world.player.y = 480; // 레벨 2 구덩이 앞쪽 빈 공간
