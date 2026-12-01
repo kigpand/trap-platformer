@@ -53,6 +53,7 @@ export const DEATH_CAUSE_OVERLAY = 'rgba(185,28,28,0.45)';
 export const VANISH_WARNING_FILL = '#c2622f'; // 다음에 무너질 칸(낙하 발판 경고색과 같은 주황)
 export const TAUNT_COLOR = '#fca5a5';
 export const REPEAT_COLOR = '#fde68a'; // 반복 사망 문구(놀리는 문구 아래 줄)
+export const HIDDEN_BELT_DRIFT = 0.05; // 숨은 컨베이어 바닥의 무늬가 흐르는 속도(벨트 속도 대비)
 export const SKY_WARNING_FILL = '#facc15'; // 하늘에서 쏟아지는 적의 낙하 경고(갑자기 출현하는 적 경고와 같은 노랑)
 const CHECKPOINT_IDLE = '#64748b';
 export const SPRING_FILL = '#94a3b8'; // 한 번 튕긴 뒤의 눌린 스프링(#17)
@@ -304,6 +305,10 @@ export class CanvasRenderer {
     for (const m of level.mudFloors) if (inView(m)) drawMud(ctx, m, view);
     const beltPhase = performance.now() / 1000;
     for (const c of level.conveyors) if (inView(c.rect)) drawConveyor(ctx, c.rect, c.speed, beltPhase, view);
+    // #36 숨은 컨베이어 바닥: 같은 자리의 바닥과 같은 그림(drawGround)인데, 무늬만 벨트 방향으로 아주 천천히 흐른다(유일한 단서 — 2026-12-01
+    // 프로젝트 오너 결정). 흐름 속도는 벨트 속도의 HIDDEN_BELT_DRIFT배. 무늬는 주기가 없어 오프셋을 되감지 않는다(Codex 리뷰 — % 4096으로
+    // 되감으면 약 4분마다 무늬가 순간적으로 바뀌었다).
+    for (const c of level.hiddenConveyors) if (inView(c.rect)) drawGround(ctx, c.rect, view, { x: Math.round(beltPhase * c.speed * HIDDEN_BELT_DRIFT), y: 0 });
     for (const t of level.trampolines) if (inView(t.tile)) drawTrampoline(ctx, t.tile);
     for (const w of level.windZones) if (inView(w.zone)) drawWind(ctx, w.zone, beltPhase, view);
     // #24 무거운 신발 구역은 보이지 않는다(디버그에서만).

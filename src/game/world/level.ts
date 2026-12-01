@@ -119,6 +119,7 @@ export interface Level {
   countingPlatforms: readonly CountingPlatform[]; // #30 세 번째 착지에 무너지는 발판
   trampolines: readonly Trampoline[]; // 지형지물: 트램펄린
   conveyors: readonly Conveyor[]; // 지형지물: 컨베이어 벨트
+  hiddenConveyors: readonly Conveyor[]; // #36 숨은 컨베이어 바닥(바닥처럼 그리는 벨트)
   mudFloors: readonly Rect[]; // 지형지물: 진흙 바닥(위에서 걷기·점프가 느리고 낮아짐)
   windZones: readonly WindZone[]; // 지형지물: 바람 구간
   oneWayPlatforms: readonly Rect[]; // 지형지물: 한쪽 통과 발판(위에서만 막힘 — 아래·옆에서는 통과)
@@ -611,7 +612,8 @@ export const LEVEL_4: Level = defineLevel({
     { x: 2920, y: 500, width: 580, height: 120 }, // G2 얼음(전체) 위 좌우 반전, 3500-3600 구덩이
     { x: 3600, y: 500, width: 750, height: 120 }, // 솟아오르는 가시, 4350-4400은 가라앉는 파이프 아래 틈
     { x: 4400, y: 500, width: 600, height: 120 }, // G3 박자 발판 구덩이(5000-5520)
-    { x: 5520, y: 500, width: 3680, height: 120 }, // G4 내려오는 천장 통로·떨어지는 천장 → G5 무거운 신발 구덩이(9200-9260)
+    { x: 5520, y: 500, width: 3100, height: 120 }, // G4 내려오는 천장 통로·떨어지는 천장, 8620-8720 숨은 컨베이어 앞 구덩이(#36)
+    { x: 8720, y: 500, width: 480, height: 120 }, // 숨은 컨베이어 바닥(8720-8920) → G5 무거운 신발 구덩이(9200-9260)
     { x: 9260, y: 500, width: 240, height: 120 }, // 9500-9700: 바람 구간이 있는 넓은 구덩이(200px — 바람 없이는 못 건넘)
     { x: 9700, y: 500, width: 1900, height: 120 }, // G6 돌덩이·가짜 벽, 11600-12100 세 번째 착지 발판 다리
     { x: 11640, y: 470, width: 10, height: 30 }, // 세 번째 착지 발판 위 장애물 셋
@@ -700,6 +702,9 @@ export const LEVEL_4: Level = defineLevel({
   mudFloors: [{ x: 14180, y: 500, width: 170, height: 20 }],
   // 컨베이어 벨트: 스프링 너머 파이프(15400) 앞 평지를 앞으로 민다(2026-11-14).
   conveyors: [{ rect: { x: 15150, y: 500, width: 200, height: 20 }, speed: 90 }],
+  // 숨은 컨베이어 바닥(#36, 2026-12-01): 체크포인트 2(8450) 뒤 구덩이(8620-8720) 너머. 바닥처럼 보이지만 왼쪽으로 330px/s(달리기보다 빠름)로
+  // 밀어 구덩이로 되돌린다 — 구덩이를 뛰어 건너 착지하자마자 한 번 더 뛰어 넘는다.
+  hiddenConveyors: [{ rect: { x: 8720, y: 500, width: 200, height: 20 }, speed: -330 }],
   // 바람 구간: 5구간(무거운 신발·착지 예측 가시) 뒤 넓은 구덩이(9500-9700) 위. 돌덩이가 나타나는 자리(10260)보다 앞이다.
   windZones: [{ zone: { x: 9480, y: 250, width: 240, height: 370 }, lift: 800 }],
   // 한쪽 통과 발판: 진흙 너머 도망가는 발판 앞 평지(14380-14500) 위 70px. 끝에서 내려와 도망가는 발판 앞 점프 자리까지 착지할 거리를 둔다.
