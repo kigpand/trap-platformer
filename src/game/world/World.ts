@@ -258,10 +258,12 @@ function createShutterDoors(level: Level): ShutterDoorState[] {
   return level.shutterDoors.map((config) => ({ config, phase: 'open', y: config.door.y, timer: 0 }));
 }
 export function shutterRect(s: ShutterDoorState): Rect { return { ...s.config.door, y: s.y }; }
-// #35 들리는 다리: 트리거 스텝에 건너편 끝을 축으로 세워져(구덩이 위 바닥이 사라짐) BRIDGE_UP_TIME 동안 서 있다가 다시 내려와
-// 그 목숨 동안은 놓여 있다. 놓인 동안은 다리, 선 동안은 건너편 끝에 선 벽이 솔리드다.
-export const BRIDGE_UP_TIME = 1.5;
-export interface DrawbridgeState { readonly config: Drawbridge; phase: 'down' | 'up' | 'done'; timer: number }
+// #35 들리는 다리: 트리거 스텝에 건너편 끝을 축으로 세워져(구덩이 위 바닥이 사라짐), 그 뒤로 BRIDGE_UP_TIME 서 있고
+// BRIDGE_DOWN_TIME 놓여 있기를 반복한다(2026-12-01 프로젝트 오너 결정 — 셔터 문의 "기다리기"와 달리 놓이는 박자에 맞춰 바로 건너야 함).
+// 놓인 동안은 다리, 선 동안은 건너편 끝에 선 판이 솔리드다. 처음 트리거 전(down)은 놓여 있다.
+export const BRIDGE_UP_TIME = 1.2;
+export const BRIDGE_DOWN_TIME = 1.8;
+export interface DrawbridgeState { readonly config: Drawbridge; phase: 'down' | 'up' | 'lowered'; timer: number }
 function createDrawbridges(level: Level): DrawbridgeState[] {
   return level.drawbridges.map((config) => ({ config, phase: 'down', timer: 0 }));
 }
@@ -681,19 +683,21 @@ export class World implements LifeState {
       const gone = Math.min(vanishingTileCount(vg.rect), Math.floor((vg.elapsed * VANISH_SPEED) / VANISH_TILE + 1e-6));
       if (gone > vg.tilesGone) { vg.tilesGone = gone; this.lastFallTrap = { cause: { rect: vg.rect, kind: 'vanishingGround' }, at: this.clock }; }
     }
-    // #35 들리는 다리: 트리거 스텝에 세워져 다리 위 바닥이 사라진다(구덩이 낙사의 원인 — 3초 규칙). BRIDGE_UP_TIME 뒤 다시 내려온다.
+    // #35 들리는 다리: 트리거 스텝에 처음 세워지고, 그 뒤로 서고 놓이기를 반복한다. 설 때마다 다리 위 바닥이 사라진다(구덩이 낙사의
+    // 원인 — 3초 규칙). 바뀔 자리(놓일 다리·설 판)에 플레이어가 겹쳐 있으면 비킬 때까지 지금 상태로 기다린다 — 겹친 채 솔리드가 되면
+    // 충돌 처리가 플레이어를 옆으로 밀어낸다(Codex 리뷰: 다리가 놓일 때 구덩이로 떨어지던 플레이어가 출발 쪽으로 61px 순간이동).
     for (const d of this.drawbridges) {
-      if (d.phase === 'down' && overlaps(p, d.config.trigger)) {
+      const raised = raisedBridgeRect(d.config);
+      const raise = (): void => {
         d.phase = 'up'; d.timer = BRIDGE_UP_TIME;
-        const cause = union(union(d.config.bridge, raisedBridgeRect(d.config)), d.config.trigger);
-        this.lastFallTrap = { cause: { rect: cause, kind: 'drawbridge' }, at: this.clock };
-        this.trapEvent('slam', raisedBridgeRect(d.config));
-      } else if (d.phase === 'up') {
-        d.timer -= dt;
-        // 놓일 자리에 플레이어가 있으면(구덩이로 떨어지는 중) 비킬 때까지 기다린다 — 겹친 채 솔리드가 되면 충돌 처리가 플레이어를
-        // 다리 옆으로 밀어낸다(Codex 리뷰: 출발 쪽으로 61px 순간이동).
-        if (d.timer <= 1e-6 && !overlaps(p, d.config.bridge)) d.phase = 'done';
-      }
+        this.lastFallTrap = { cause: { rect: union(union(d.config.bridge, raised), d.config.trigger), kind: 'drawbridge' }, at: this.clock };
+        this.trapEvent('slam', raised);
+      };
+      if (d.phase === 'down') { if (overlaps(p, d.config.trigger) && !overlaps(p, raised)) raise(); continue; }
+      d.timer -= dt;
+      if (d.timer > 1e-6) continue;
+      if (d.phase === 'up' && !overlaps(p, d.config.bridge)) { d.phase = 'lowered'; d.timer = BRIDGE_DOWN_TIME; }
+      else if (d.phase === 'lowered' && !overlaps(p, raised)) raise();
     }
     // #32 가라앉는 파이프: 윗면에 선 스텝부터 유예를 세고, 지나면 땅 기둥과 함께 가라앉는다(가라앉는 동안에도 솔리드).
     for (const sp of this.sinkingPipes) {
