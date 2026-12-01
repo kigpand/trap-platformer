@@ -8,6 +8,28 @@ import { testLevel } from './fixtures';
 import { overlaps, type Rect } from '../../../src/game/physics/AABB';
 import { cameraX, VIEW_WIDTH } from '../../../src/game/world/viewport';
 
+// 가짜 구덩이(#37)를 넘는 점프 중 가시에 닿지 않고 곧장 건너편에 내린 출발 위치들. 그 레벨의 실제 World에서 플레이어를 구덩이 앞 바닥에
+// 세우고, 오른쪽(왼쪽 바닥에서)·왼쪽(오른쪽 바닥에서)으로 달려 출발 위치를 1px씩 바꿔 뛰어 본다.
+function fakePitEscapes(level: Level, pit: Level['fakePits'][number]): string[] {
+  const escapes: string[] = [];
+  const { floor } = pit;
+  for (const dir of [1, -1] as const) {
+    for (let d = 2; d <= 200; d += 1) {
+      const world = new World(level);
+      const startX = dir === 1 ? floor.x - d - PLAYER_WIDTH : floor.x + floor.width + d;
+      world.player.x = startX - dir * 60; world.player.y = floor.y - 32; world.player.vy = 0; world.player.grounded = true;
+      const move = { horizontal: dir, jumpPressed: false, restartPressed: false };
+      for (let k = 0; k < 120 && (dir === 1 ? world.player.x < startX : world.player.x > startX); k++) world.update(1 / 60, move);
+      world.update(1 / 60, { ...move, jumpPressed: true });
+      // 첫 착지까지 본다 — 구덩이 초입의 보이지 않는 바닥에 내려 걸어가는 것은 바닥을 찾은 것이지 가시를 넘은 것이 아니다.
+      for (let k = 0; k < 120 && world.deaths === 0 && !world.player.grounded; k++) world.update(1 / 60, move);
+      const p = world.player;
+      if (world.deaths === 0 && p.grounded && (dir === 1 ? p.x >= floor.x + floor.width : p.x + p.width <= floor.x)) escapes.push(`${dir === 1 ? '→' : '←'} ${d}px before`);
+    }
+  }
+  return escapes;
+}
+
 // 모든 레벨 데이터에 대한 배치 규칙(docs/physics-spec.md "레벨 배치 제약").
 describe('level placement rules (every level)', () => {
   it('keeps every solid thicker than the collision substep (ADR-0002 invariant)', () => {
@@ -34,6 +56,23 @@ describe('level placement rules (every level)', () => {
       const xs = level.checkpoints.map((cp) => cp.zone.x);
       expect(xs, `level ${i + 1}`).toEqual([...xs].sort((a, b) => a - b));
       expect(new Set(level.checkpoints.map((cp) => `${cp.respawnX},${cp.respawnY}`)).size, `level ${i + 1}`).toBe(level.checkpoints.length);
+    }
+  });
+
+  it('catches every jump over each fake pit on its spikes, from either side (traps-spec #37)', () => {
+    // Codex 리뷰: 가시의 경계만 보는 검사는 얇은 가시·낮은 점프로 가시 아래를 빠져나가는 배치를 통과시켰다 — 실제 궤적으로 확인한다.
+    for (const [i, level] of LEVELS.entries()) for (const pit of level.fakePits) expect(fakePitEscapes(level, pit), `level ${i + 1} fake pit at ${pit.floor.x}`).toEqual([]);
+    const thin = testLevel({ solids: [{ x: 0, y: 500, width: 300, height: 120 }, { x: 340, y: 500, width: 1660, height: 120 }], fakePits: [{ floor: { x: 300, y: 500, width: 40, height: 120 }, spikes: { x: 300, y: 452, width: 40, height: 8 } }] });
+    expect(fakePitEscapes(thin, thin.fakePits[0]).length).toBeGreaterThan(0); // 1차 반례: 얇은 가시 위로 넘어감
+  });
+
+  it('keeps jump-changing zones away from fake pits (traps-spec #37)', () => {
+    for (const [i, level] of LEVELS.entries()) {
+      for (const pit of level.fakePits) {
+        const near = { x: pit.floor.x - 300, y: 0, width: pit.floor.width + 600, height: level.height };
+        const zones = [...level.heavyZones.map((h) => h.zone), ...level.trampolines, ...level.windZones.map((w) => w.zone)];
+        expect(zones.filter((z) => overlaps(near, z)), `level ${i + 1} fake pit at ${pit.floor.x}`).toEqual([]);
+      }
     }
   });
 
