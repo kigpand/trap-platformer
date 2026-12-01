@@ -7,7 +7,7 @@ import { LEVEL_1, type Level } from '../../../src/game/world/level';
 import { repeatLine, TAUNTS } from '../../../src/game/rendering/taunts';
 import { cameraX, VIEW_WIDTH } from '../../../src/game/world/viewport';
 import { testLevel } from '../world/fixtures';
-import { recorder, type Fill } from './recorder';
+import { pixels, recorder, type Fill } from './recorder';
 
 // fillRect·fillText를 월드 좌표 그대로 기록하는 가짜 컨텍스트로 "어느 영역을 어떤 색으로 칠했는지"를 검증한다(recorder.ts).
 type FillCall = Fill;
@@ -331,6 +331,19 @@ describe('CanvasRenderer timed solids', () => {
     const fills = renderFills(world);
     expect(fills.some((f) => f.x === 480 && f.y === 280 && f.height === 240)).toBe(true);
     expect(fills.some((f) => f.x === 260 && f.y === 500 && f.width === 240)).toBe(false);
+  });
+
+  it('draws the hidden conveyor exactly like the floor at rest, and only its pattern drifts over time', () => {
+    const ground = { x: 0, y: 500, width: 2000, height: 120 };
+    const plain = new World(testLevel({ solids: [ground] }));
+    const hidden = new World(testLevel({ solids: [ground], hiddenConveyors: [{ rect: { x: 300, y: 500, width: 200, height: 20 }, speed: -330 }] }));
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0); // 흐르기 전
+    const area = { x: 300, y: 500, width: 200, height: 20 };
+    const grid = (w: World): Map<string, string> => pixels(renderFills(w), area); // 보이는 픽셀만(덧그린 순서와 상관없이)
+    expect(grid(hidden)).toEqual(grid(plain));
+    now.mockReturnValue(10_000); // 10초 뒤 — 무늬가 흐른 만큼 다르다
+    expect(grid(hidden)).not.toEqual(grid(plain));
+    now.mockRestore();
   });
 
   it('flashes the rhythm platform before it vanishes and leaves a ghost while it is gone', () => {

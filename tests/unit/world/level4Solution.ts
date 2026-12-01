@@ -73,7 +73,9 @@ export const FINALE: Step[] = [{ run: 19955 }, { jump: true }, { run: 20780 }, {
 
 export const FROM_SPAWN: Step[] = [...SHADOW_DROPS, ...ICE_REVERSE_SPIKES];
 export const FROM_CP1: Step[] = [...RHYTHM_ARROWS, ...CEILING_MIRROR];
-export const FROM_CP2: Step[] = [...HEAVY_SPIKES, ...BOULDER_COUNTING];
+// 숨은 컨베이어 바닥(#36): 구덩이를 뛰어 건너 벨트 위에 내릴 때마다 바로 뛰어(두 번) 벨트를 넘는다.
+export const HIDDEN_BELT: Step[] = [{ run: 8616 }, { jump: true }, { jump: true }, { jump: true }];
+export const FROM_CP2: Step[] = [...HIDDEN_BELT, ...HEAVY_SPIKES, ...BOULDER_COUNTING];
 export const FROM_CP3: Step[] = [...HIDDEN_FALLING_AMBUSH, ...DODGE_INVISIBLE_SPRING, ...BACK_PIT];
 export const FROM_CP4: Step[] = [...CONDITIONAL_FLING_HAZARD, ...COURSE];
 export const FROM_CP5: Step[] = FINALE;

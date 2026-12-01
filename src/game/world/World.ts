@@ -334,7 +334,7 @@ function createFallingCeilings(level: Level): FallingCeilingState[] {
 export type DeathCauseKind =
   | 'hiddenBlock' | 'fallingPlatform' | 'ambush' | 'hazard' | 'conditional' | 'enemy'
   | 'vanishingGround' | 'invisibleBlock' | 'dodgingPlatform' | 'fallingCeiling' | 'popUpSpikes'
-  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'shutterDoor' | 'drawbridge' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
+  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'shutterDoor' | 'drawbridge' | 'hiddenConveyor' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
 // 놀리는 문구의 종류: 사망 원인 + 죽지 않는 문구(17번 스프링 바닥이 튕길 때, 21번 미끼 보물을 먹을 때 같은 자리에 띄운다).
 export type TauntKind = DeathCauseKind | 'springFloor' | 'baitGemPickup';
 // 당한 함정 통계의 종류: 사망 원인 + 원인 없는 낙사.
@@ -740,9 +740,12 @@ export class World implements LifeState {
     // (뛰는 스텝은 제외 — 공중은 평소 규칙). 둘 다 바닥에 서 있을 때만이다.
     const mud = !this.flight && p.grounded && this.level.mudFloors.some((t) => isStandingOn(p, t));
     const belt = !this.flight && !jumping && p.grounded ? this.level.conveyors.find((c) => isStandingOn(p, c.rect)) : undefined;
+    // #36 숨은 컨베이어 바닥: 평범한 바닥처럼 그리는 벨트 — 보이는 벨트와 똑같이 민다. 위에 서 있는 동안 밀려 떨어지면 이 벨트 탓(3초 규칙).
+    const hiddenBelt = !this.flight && !jumping && p.grounded ? this.level.hiddenConveyors.find((c) => isStandingOn(p, c.rect)) : undefined;
+    if (hiddenBelt) this.lastFallTrap = { cause: { rect: hiddenBelt.rect, kind: 'hiddenConveyor' }, at: this.clock };
     if (this.flight) p.vx = this.flight.vx;
     else {
-      const target = horizontal * (mud ? MUD_SPEED : SPEED) + (belt ? belt.speed : 0);
+      const target = horizontal * (mud ? MUD_SPEED : SPEED) + (belt ? belt.speed : 0) + (hiddenBelt ? hiddenBelt.speed : 0);
       if (ice) {
         const dv = ICE_ACCEL * dt;
         p.vx = Math.max(p.vx - dv, Math.min(p.vx + dv, target));

@@ -4,7 +4,7 @@ import { LEVEL_4, LEVELS } from '../../../src/game/world/level';
 import { autoplayUntil } from './autopilot';
 import { playSolution, type Step } from './solution';
 import { jumpSlack } from './tolerance';
-import { CEILING_MIRROR, CONDITIONAL_FLING_HAZARD, DODGE_INVISIBLE_SPRING, FINALE, FROM_CP1, FROM_CP2, FROM_CP3, FROM_CP4, FROM_CP5, FROM_SPAWN, COURSE, BOULDER_RUNUP, FULL, HEAVY_SPIKES, HIDDEN_FALLING_AMBUSH, ICE_REVERSE_SPIKES, mirror, RHYTHM_ARROWS, SHADOW_DROPS } from './level4Solution';
+import { CEILING_MIRROR, CONDITIONAL_FLING_HAZARD, DODGE_INVISIBLE_SPRING, FINALE, FROM_CP1, FROM_CP2, FROM_CP3, FROM_CP4, FROM_CP5, FROM_SPAWN, COURSE, BOULDER_RUNUP, FULL, HEAVY_SPIKES, HIDDEN_BELT, HIDDEN_FALLING_AMBUSH, ICE_REVERSE_SPIKES, mirror, RHYTHM_ARROWS, SHADOW_DROPS } from './level4Solution';
 import { dt } from './fixtures';
 import { respawnFrom } from './respawn';
 
@@ -118,10 +118,12 @@ describe('LEVEL_4 (hell)', () => {
     // 4-5 사이: 3단 언덕의 두 번째 단에 올라 그대로 →를 누르고 있으면 꼭대기에서 굴러 내려오는 돌(#33)
     expect(naive(respawnAt(0), [...RHYTHM_ARROWS, ...CEILING_MIRROR.slice(0, 17)], 1)).toBe('rollingStone');
     // 5. 표지판 말대로 구덩이 가장자리(구역 안)에서 뛰면 착지 지점에 가시
-    expect(naive(respawnAt(1), [{ run: 9195 }], 1, true)).toBe('landingSpikes');
+    // 4-5 사이: 구덩이를 뛰어 건너 숨은 컨베이어 바닥(#36)에 내린 뒤 그대로 →를 누르면 벨트에 밀려 구덩이로
+    expect(naive(respawnAt(1), HIDDEN_BELT.slice(0, 2), 1)).toBe('hiddenConveyor');
+    expect(naive(respawnAt(1), [...HIDDEN_BELT, { run: 9195 }], 1, true)).toBe('landingSpikes');
     // 6. 가짜 벽 앞에서 멈추면 돌덩이, 장애물마다 바로 앞에서 뛰면 세 번째 착지에 발판이 무너진다
-    expect(naive(respawnAt(1), [...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11000 }], 0)).toBe('boulder');
-    expect(naive(respawnAt(1), [...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11620 }, { jump: true }, { run: 11790 }, { jump: true }, { run: 11850 }], 1, true)).toBe('countingPlatform');
+    expect(naive(respawnAt(1), [...HIDDEN_BELT, ...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11000 }], 0)).toBe('boulder');
+    expect(naive(respawnAt(1), [...HIDDEN_BELT, ...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11620 }, { jump: true }, { run: 11790 }, { jump: true }, { run: 11850 }], 1, true)).toBe('countingPlatform');
     // 7. 틈을 걸어서 지나면 숨겨진 블록, 낙하 발판에서 머뭇거리면 발판째, 착지해 그대로 달리면 기습 적
     expect(naive(respawnAt(2), [], 1)).toBe('hiddenBlock');
     expect(naive(respawnAt(2), HIDDEN_FALLING_AMBUSH.slice(0, 4), 0)).toBe('fallingPlatform');
