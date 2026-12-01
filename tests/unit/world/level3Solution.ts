@@ -52,7 +52,7 @@ export const HILL_PIPE_ENEMY: Step[] = [
   ...over(12900),
 ]; // 발끝까지 버티다 늦게 뛰어 두 번만 착지
 export const RHYTHM: Step[] = [{ run: 13398 }, { waitUntil: (w) => w.lifeTime % 1.8 < 1 / 60 }, { jump: true }, { jump: true }, { jump: true }, { jump: true }];
-export const CEILING_FAKE_SPRING: Step[] = [{ run: 15585 }, { jump: true }, { run: 15800 }, { jump: true }]; // 천장 통로·두 번째 가짜 클리어를 멈추지 않고 지나, 한쪽 통과 발판으로 구덩이를 건너 그 위에서 스프링을 넘는다
+export const CEILING_FAKE_SPRING: Step[] = [{ run: 15200 }, { waitUntil: (w) => w.drawbridges[0].phase === 'done' }, { run: 15585 }, { jump: true }, { run: 15800 }, { jump: true }]; // 천장 통로·두 번째 가짜 클리어를 멈추지 않고 지나 들리는 다리 앞(트리거)에서 다리가 내려오길 기다렸다 건너고, 한쪽 통과 발판으로 구덩이를 건너 그 위에서 스프링을 넘는다
 // 장애물 코스(2026-11-27): 3단 언덕 → 징검돌 두 개 → 평지 슬라임 → 통나무 → 슬라임 위 공중 발판 길.
 export const COURSE: Step[] = [
   { run: 16080 }, { jump: true }, { jump: true }, { jump: true }, // 3단 언덕(단 30px)을 올라 넘는다

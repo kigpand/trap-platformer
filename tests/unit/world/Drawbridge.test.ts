@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { BRIDGE_UP_TIME, drawbridgeRect, raisedBridgeRect, World } from '../../../src/game/world/World';
+import type { Rect } from '../../../src/game/physics/AABB';
+import { dt, idle, right, runUntil, standAt, testLevel } from './fixtures';
+
+// #35 들리는 다리(docs/traps-spec.md): 구덩이(260-500, 240px — 점프로는 못 건넘) 위에 놓인 다리가 앞 트리거에 들어서면 건너편 끝을 축으로
+// 세워졌다가 1.5초 뒤 다시 내려온다. 그대로 달리면 구덩이에 빠지고, 다리가 내려오길 기다리면 건넌다.
+const bridge: Rect = { x: 260, y: 500, width: 240, height: 20 };
+const trigger: Rect = { x: 180, y: 300, width: 20, height: 200 };
+const L = testLevel({ solids: [{ x: 0, y: 500, width: 260, height: 120 }, { x: 500, y: 500, width: 1500, height: 120 }], drawbridges: [{ bridge, trigger }] });
+
+describe('#35 drawbridge', () => {
+  it('lies across the pit until triggered, stands up at the far end for 1.5s, then lies down for the rest of the life', () => {
+    const world = new World(L);
+    standAt(world, 300); // 놓인 다리 위에 설 수 있다
+    runUntil(world, idle, 30);
+    expect(world.player.grounded).toBe(true);
+    expect(world.drawbridges[0].phase).toBe('down');
+    standAt(world, 160); // 오른쪽 끝(186)이 트리거에 걸친다
+    world.update(dt, idle);
+    expect(world.drawbridges[0].phase).toBe('up');
+    expect(raisedBridgeRect(world.drawbridges[0].config)).toEqual({ x: 480, y: 280, width: 20, height: 240 });
+    expect(world.dynamicSolids()).toContainEqual({ x: 480, y: 280, width: 20, height: 240 });
+    expect(world.dynamicSolids()).not.toContainEqual(bridge);
+    runUntil(world, idle, Math.round(BRIDGE_UP_TIME * 60) + 1);
+    expect(world.drawbridges[0].phase).toBe('done');
+    expect(drawbridgeRect(world.drawbridges[0])).toEqual(bridge);
+    runUntil(world, idle, 120);
+    expect(world.drawbridges[0].phase).toBe('done');
+  });
+
+  it('drops a player who runs straight across into the pit; the bridge and trigger are blamed', () => {
+    const world = new World(L);
+    standAt(world, 60);
+    runUntil(world, right, 200, () => world.deaths > 0);
+    expect(world.deaths).toBe(1);
+    expect(world.snapshot().deathKind).toBe('drawbridge');
+    expect(world.deathCause?.rect).toEqual({ x: 180, y: 280, width: 320, height: 240 });
+  });
+
+  it('drops a running player from any start before the trigger, and a jump from the pit edge falls short', () => {
+    for (let start = 20; start <= 150; start += 7) {
+      const world = new World(L);
+      standAt(world, start);
+      runUntil(world, right, 200, () => world.deaths > 0 || world.player.x > 520);
+      expect(world.deaths, `start ${start}`).toBe(1);
+    }
+    const jumper = new World(L);
+    standAt(jumper, 60);
+    runUntil(jumper, right, 200, () => jumper.player.x + jumper.player.width >= 258);
+    jumper.update(dt, { ...right, jumpPressed: true });
+    runUntil(jumper, right, 200, () => jumper.deaths > 0 || (jumper.player.grounded && jumper.player.x > 480));
+    expect(jumper.deaths).toBe(1);
+  });
+
+  it('lets a player who stops after the trigger cross once the bridge is back down', () => {
+    const world = new World(L);
+    standAt(world, 60);
+    runUntil(world, right, 200, () => world.drawbridges[0].phase === 'up');
+    runUntil(world, idle, 200, () => world.drawbridges[0].phase === 'done');
+    expect(world.deaths).toBe(0);
+    runUntil(world, right, 200, () => world.player.x > 600);
+    expect(world.player.x).toBeGreaterThan(600);
+    expect(world.deaths).toBe(0);
+  });
+
+  it('lies down again after a death', () => {
+    const world = new World(L);
+    standAt(world, 60);
+    runUntil(world, right, 200, () => world.deaths > 0);
+    expect(world.drawbridges[0].phase).toBe('down');
+  });
+});

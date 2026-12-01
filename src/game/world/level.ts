@@ -38,6 +38,9 @@ export interface DescendingCeiling { block: Rect; trigger: Rect; speed: number; 
 // 내려오는 셔터 문(#34): door는 열린(걸려 있는) 위치 — 아래 끝과 바닥(floorY) 사이가 지나갈 틈. 트리거에 들어서면 빠르게 닫혔다가
 // 잠시 뒤 다시 올라간다(World의 SHUTTER_* 상수).
 export interface ShutterDoor { door: Rect; trigger: Rect; floorY: number }
+// 들리는 다리(#35): bridge는 구덩이 위에 놓인(내려온) 다리. 트리거에 들어서면 건너편(오른쪽) 끝을 축으로 세워져 구덩이가 드러나고,
+// 잠시 뒤 다시 내려온다(World의 BRIDGE_UP_TIME).
+export interface Drawbridge { bridge: Rect; trigger: Rect }
 // 박자 발판(#27): 목숨이 시작된 뒤 t초에 ((t + offset) mod period) < onDuration이면 나타나 있다(솔리드).
 export interface RhythmPlatform { rect: Rect; period: number; onDuration: number; offset: number }
 // 화살 발사대(#26): trigger에 처음 들어온 뒤 화살마다 delay초에 경고, 0.4초 뒤 fromX(화살 왼쪽 끝)에서 나타나 toX를 향해
@@ -109,6 +112,7 @@ export interface Level {
   heavyZones: readonly HeavyZone[]; // #24 무거운 신발 구간
   descendingCeilings: readonly DescendingCeiling[]; // #25 내려오는 천장
   shutterDoors: readonly ShutterDoor[]; // #34 내려오는 셔터 문
+  drawbridges: readonly Drawbridge[]; // #35 들리는 다리
   rhythmPlatforms: readonly RhythmPlatform[]; // #27 박자 발판
   arrowTraps: readonly ArrowTrap[]; // #26 화살 발사대
   mirrorEnemies: readonly MirrorEnemy[]; // #29 따라 뛰는 적
@@ -453,7 +457,9 @@ export const LEVEL_3: Level = defineLevel({
     { x: 13920, y: 500, width: 780, height: 120 }, // 내려오는 천장 통로(14100-14400), 14700-15000은 두 번째 가짜 클리어 바닥
     // 15600-15800: 한쪽 통과 발판으로만 건너는 구덩이(200px — 점프로는 못 건넘). 체크포인트 13(15050)에서 550px 떨어져 →를 누른 채
     // 다시 시작해도 볼 틈이 있고, 스프링이 튕겨 보내는 자리(약 15090)는 그 앞 평지다(예전 15500 파이프는 이 구덩이로 바꿨다).
-    { x: 15000, y: 500, width: 600, height: 120 },
+    // 15260-15500: 들리는 다리(#35, 2026-12-01)가 놓인 구덩이(240px — 다리 없이는 못 건넘).
+    { x: 15000, y: 500, width: 260, height: 120 },
+    { x: 15500, y: 500, width: 100, height: 120 },
     // 장애물 코스(2026-11-27, 프로젝트 오너 요청 — 스프링 너머에 2,400px를 끼워 넣고 도망가는 목표 구간을 그만큼 뒤로 옮겼다):
     // 3단 언덕 → 징검돌 두 개를 잇는 넓은 구덩이 → 평지 슬라임 → 통나무 → 슬라임 위 공중 발판 길. 레벨 2보다 하나씩 많다.
     { x: 15800, y: 500, width: 700, height: 120 }, // 스프링(15850)·체크포인트(15900)·3단 언덕, 16500-16900 징검돌 구덩이(400px)
@@ -534,6 +540,9 @@ export const LEVEL_3: Level = defineLevel({
   reverseZones: [{ x: 7900, y: 300, width: 240, height: 200 }],
   // 뒷걸음 스프링 바닥: 마지막 구간 앞. 밟는 순간 세게 튕겨 약 710px 뒤(15,140 근처) 평지에 떨어진다 — 두 번째 가짜 클리어 바닥(~15,000)보다 뒤.
   springFloors: [{ tile: { x: 15850, y: 500, width: 40, height: 20 }, vx: -600, vy: -800 }],
+  // 들리는 다리(#35): 체크포인트 14(15050) 뒤 구덩이(15260-15500) 위. 앞 트리거(15180)에 들어서면 건너편 끝에 세워졌다가 1.5초 뒤 내려온다 —
+  // 그대로 달리면 구덩이에 빠지고, 트리거에서 멈춰 다리가 내려오길 기다리면 건넌다. 스프링에 튕겨 돌아오는 자리(약 15090)는 그 앞 평지다.
+  drawbridges: [{ bridge: { x: 15260, y: 500, width: 240, height: 20 }, trigger: { x: 15180, y: 300, width: 20, height: 200 } }],
   // 두 번째 가짜 클리어: 천장 통로를 지나 "진짜 끝!" 표지판 뒤. 바닥(14700-15000)이 깃발 좌우 80px보다 넓다.
   fakeGoals: [{ flag: { x: 14830, y: 440, width: 40, height: 60 }, floor: [{ x: 14700, y: 500, width: 300, height: 120 }] }],
   signs: [

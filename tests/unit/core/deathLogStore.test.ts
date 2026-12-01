@@ -78,15 +78,16 @@ describe('death log store', () => {
     expect(() => clearDeathLogs()).not.toThrow();
   });
 
-  it('keeps the hash of a level whose layout did not change when a new trap field is added empty, but not of a level that uses it', () => {
+  it('keeps the hash of a level whose layout did not change when new trap fields are added empty, but not of a level that uses one', () => {
     // 새 함정 필드를 더하기 전의 레벨 JSON = 그 필드가 없는 JSON. 같은 배치면 저장한 기록을 그대로 읽어야 한다(Codex 리뷰).
-    const legacyHash = (level: (typeof LEVELS)[number]): string => textHash(JSON.stringify(Object.fromEntries(Object.entries(level).filter(([k]) => k !== 'shutterDoors'))));
-    let withDoor = 0;
+    const added = ['shutterDoors', 'drawbridges'] as const;
+    const legacyHash = (level: (typeof LEVELS)[number]): string => textHash(JSON.stringify(Object.fromEntries(Object.entries(level).filter(([k]) => !(added as readonly string[]).includes(k)))));
+    let using = 0;
     for (const [i, level] of LEVELS.entries()) {
-      if (level.shutterDoors.length > 0) { withDoor++; expect(levelHash(level), `level ${i + 1}`).not.toBe(legacyHash(level)); continue; }
+      if (added.some((k) => level[k].length > 0)) { using++; expect(levelHash(level), `level ${i + 1}`).not.toBe(legacyHash(level)); continue; }
       expect(levelHash(level), `level ${i + 1}`).toBe(legacyHash(level));
     }
-    expect(withDoor).toBe(1);
+    expect(using).toBe(2); // 셔터 문(레벨 2)·들리는 다리(레벨 3)
   });
 
   it('keeps the hash of a fixed level the same as before the new trap fields (register new Level fields in ADDED_LEVEL_FIELDS)', () => {

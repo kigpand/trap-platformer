@@ -2,7 +2,7 @@ import { overlaps, type Rect } from '../physics/AABB';
 import { createPlayer, GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, PLAYER_HEIGHT, PLAYER_WIDTH, SPEED, type Player } from '../entities/Player';
 import { createEnemy, ENEMY_HEIGHT, ENEMY_SPEED, ENEMY_WIDTH, updateEnemy, type Enemy } from '../entities/Enemy';
 import { moveWithCollisions } from '../physics/Collision';
-import type { AmbushEnemy, Arrow, ArrowTrap, BaitGem, Boulder, CountingPlatform, MirrorEnemy, DescendingCeiling, RhythmPlatform, Shadow, ShutterDoor, DodgingPlatform, FallingCeiling, FakeGoal, Level, PopUpSpike, SkyDrop, SkyDropGroup, SpringFloor, PipeEnemy, SinkingPipe, RollingStone } from './level';
+import type { AmbushEnemy, Arrow, ArrowTrap, BaitGem, Boulder, CountingPlatform, MirrorEnemy, DescendingCeiling, RhythmPlatform, Shadow, ShutterDoor, Drawbridge, DodgingPlatform, FallingCeiling, FakeGoal, Level, PopUpSpike, SkyDrop, SkyDropGroup, SpringFloor, PipeEnemy, SinkingPipe, RollingStone } from './level';
 import { staticSolids } from './level';
 import { cameraX, VIEW_WIDTH } from './viewport';
 
@@ -258,6 +258,19 @@ function createShutterDoors(level: Level): ShutterDoorState[] {
   return level.shutterDoors.map((config) => ({ config, phase: 'open', y: config.door.y, timer: 0 }));
 }
 export function shutterRect(s: ShutterDoorState): Rect { return { ...s.config.door, y: s.y }; }
+// #35 들리는 다리: 트리거 스텝에 건너편 끝을 축으로 세워져(구덩이 위 바닥이 사라짐) BRIDGE_UP_TIME 동안 서 있다가 다시 내려와
+// 그 목숨 동안은 놓여 있다. 놓인 동안은 다리, 선 동안은 건너편 끝에 선 벽이 솔리드다.
+export const BRIDGE_UP_TIME = 1.5;
+export interface DrawbridgeState { readonly config: Drawbridge; phase: 'down' | 'up' | 'done'; timer: number }
+function createDrawbridges(level: Level): DrawbridgeState[] {
+  return level.drawbridges.map((config) => ({ config, phase: 'down', timer: 0 }));
+}
+// 선 다리: 건너편 끝에 다리 길이만큼 위로 선 판(두께는 놓였을 때의 높이).
+export function raisedBridgeRect(b: Drawbridge): Rect {
+  const { bridge } = b;
+  return { x: bridge.x + bridge.width - bridge.height, y: bridge.y + bridge.height - bridge.width, width: bridge.height, height: bridge.width };
+}
+export function drawbridgeRect(d: DrawbridgeState): Rect { return d.phase === 'up' ? raisedBridgeRect(d.config) : d.config.bridge; }
 // #27 박자 발판의 t초 상태: 나타나 있는지와, 사라지기 0.3초 전 깜박임 구간인지. World와 렌더러가 같은 계산을 쓴다.
 export function rhythmPhase(r: RhythmPlatform, t: number): { solid: boolean; warning: boolean } {
   const phase = (((t + r.offset) % r.period) + r.period) % r.period;
@@ -319,7 +332,7 @@ function createFallingCeilings(level: Level): FallingCeilingState[] {
 export type DeathCauseKind =
   | 'hiddenBlock' | 'fallingPlatform' | 'ambush' | 'hazard' | 'conditional' | 'enemy'
   | 'vanishingGround' | 'invisibleBlock' | 'dodgingPlatform' | 'fallingCeiling' | 'popUpSpikes'
-  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'shutterDoor' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
+  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'shutterDoor' | 'drawbridge' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
 // 놀리는 문구의 종류: 사망 원인 + 죽지 않는 문구(17번 스프링 바닥이 튕길 때, 21번 미끼 보물을 먹을 때 같은 자리에 띄운다).
 export type TauntKind = DeathCauseKind | 'springFloor' | 'baitGemPickup';
 // 당한 함정 통계의 종류: 사망 원인 + 원인 없는 낙사.
@@ -397,6 +410,7 @@ export interface LifeState {
   shadows: ShadowState[];
   descendingCeilings: DescendingCeilingState[];
   shutterDoors: ShutterDoorState[];
+  drawbridges: DrawbridgeState[];
   arrowTraps: ArrowTrapState[];
   mirrorEnemies: MirrorEnemyState[];
   countingPlatforms: CountingPlatformState[];
@@ -427,6 +441,7 @@ export function createLifeState(level: Level): LifeState {
     shadows: createShadows(level),
     descendingCeilings: createDescendingCeilings(level),
     shutterDoors: createShutterDoors(level),
+    drawbridges: createDrawbridges(level),
     arrowTraps: createArrowTraps(level),
     mirrorEnemies: createMirrorEnemies(level),
     countingPlatforms: createCountingPlatforms(level),
@@ -461,6 +476,7 @@ export class World implements LifeState {
   shadows!: ShadowState[];
   descendingCeilings!: DescendingCeilingState[];
   shutterDoors!: ShutterDoorState[];
+  drawbridges!: DrawbridgeState[];
   arrowTraps!: ArrowTrapState[];
   mirrorEnemies!: MirrorEnemyState[];
   countingPlatforms!: CountingPlatformState[];
@@ -537,6 +553,7 @@ export class World implements LifeState {
     for (const fg of this.fakeGoals) if (!fg.collapsed) rects.push(...fg.config.floor);
     for (const c of this.descendingCeilings) rects.push(descendingRect(c));
     for (const s of this.shutterDoors) rects.push(shutterRect(s));
+    for (const d of this.drawbridges) rects.push(drawbridgeRect(d));
     for (const r of this.level.rhythmPlatforms) if (rhythmPhase(r, this.lifeTime).solid) rects.push(r.rect);
     for (const c of this.countingPlatforms) if (c.solid) rects.push(c.config.rect);
     for (const sp of this.sinkingPipes) rects.push(...sinkingPipeRects(sp));
@@ -663,6 +680,18 @@ export class World implements LifeState {
       vg.elapsed += dt;
       const gone = Math.min(vanishingTileCount(vg.rect), Math.floor((vg.elapsed * VANISH_SPEED) / VANISH_TILE + 1e-6));
       if (gone > vg.tilesGone) { vg.tilesGone = gone; this.lastFallTrap = { cause: { rect: vg.rect, kind: 'vanishingGround' }, at: this.clock }; }
+    }
+    // #35 들리는 다리: 트리거 스텝에 세워져 다리 위 바닥이 사라진다(구덩이 낙사의 원인 — 3초 규칙). BRIDGE_UP_TIME 뒤 다시 내려온다.
+    for (const d of this.drawbridges) {
+      if (d.phase === 'down' && overlaps(p, d.config.trigger)) {
+        d.phase = 'up'; d.timer = BRIDGE_UP_TIME;
+        const cause = union(union(d.config.bridge, raisedBridgeRect(d.config)), d.config.trigger);
+        this.lastFallTrap = { cause: { rect: cause, kind: 'drawbridge' }, at: this.clock };
+        this.trapEvent('slam', raisedBridgeRect(d.config));
+      } else if (d.phase === 'up') {
+        d.timer -= dt;
+        if (d.timer <= 1e-6) d.phase = 'done';
+      }
     }
     // #32 가라앉는 파이프: 윗면에 선 스텝부터 유예를 세고, 지나면 땅 기둥과 함께 가라앉는다(가라앉는 동안에도 솔리드).
     for (const sp of this.sinkingPipes) {
