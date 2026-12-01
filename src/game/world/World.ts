@@ -739,13 +739,18 @@ export class World implements LifeState {
     // 지형지물: 진흙 위에서는 걷기가 느리고(뛰는 스텝 포함 — 진흙에서 뛰어오르는 첫 걸음도 무겁다), 컨베이어 위에서는 벨트 속도가 더해진다
     // (뛰는 스텝은 제외 — 공중은 평소 규칙). 둘 다 바닥에 서 있을 때만이다.
     const mud = !this.flight && p.grounded && this.level.mudFloors.some((t) => isStandingOn(p, t));
-    const belt = !this.flight && !jumping && p.grounded ? this.level.conveyors.find((c) => isStandingOn(p, c.rect)) : undefined;
     // #36 숨은 컨베이어 바닥: 평범한 바닥처럼 그리는 벨트 — 보이는 벨트와 똑같이 민다. 위에 서 있는 동안 밀려 떨어지면 이 벨트 탓(3초 규칙).
-    const hiddenBelt = !this.flight && !jumping && p.grounded ? this.level.hiddenConveyors.find((c) => isStandingOn(p, c.rect)) : undefined;
-    if (hiddenBelt) this.lastFallTrap = { cause: { rect: hiddenBelt.rect, kind: 'hiddenConveyor' }, at: this.clock };
+    // 한 스텝에 벨트 하나만 민다 — 두 벨트에 걸치면 플레이어 가운데 아래의 벨트(Codex 리뷰: 경계에서 두 속도가 더해졌다).
+    const belts = !this.flight && !jumping && p.grounded
+      ? [...this.level.conveyors.map((c) => ({ c, hidden: false })), ...this.level.hiddenConveyors.map((c) => ({ c, hidden: true }))].filter((b) => isStandingOn(p, b.c.rect))
+      : [];
+    const centre = p.x + p.width / 2;
+    const under = belts.find((b) => centre >= b.c.rect.x && centre < b.c.rect.x + b.c.rect.width) ?? belts[0];
+    const belt = under?.c;
+    if (under?.hidden) this.lastFallTrap = { cause: { rect: under.c.rect, kind: 'hiddenConveyor' }, at: this.clock };
     if (this.flight) p.vx = this.flight.vx;
     else {
-      const target = horizontal * (mud ? MUD_SPEED : SPEED) + (belt ? belt.speed : 0) + (hiddenBelt ? hiddenBelt.speed : 0);
+      const target = horizontal * (mud ? MUD_SPEED : SPEED) + (belt ? belt.speed : 0);
       if (ice) {
         const dv = ICE_ACCEL * dt;
         p.vx = Math.max(p.vx - dv, Math.min(p.vx + dv, target));

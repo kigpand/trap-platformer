@@ -42,4 +42,16 @@ describe('#36 hidden conveyor floor', () => {
     expect(world.deaths).toBe(0);
     expect(world.player.x).toBeGreaterThan(650);
   });
+
+  it('applies only the belt under the player centre where a visible and a hidden belt meet', () => {
+    // Codex 리뷰: 두 벨트의 경계에 걸치면 두 속도가 더해졌다(210 + 90 − 330).
+    const meet = testLevel({ solids: [{ x: 0, y: 500, width: 2000, height: 120 }], conveyors: [{ rect: { x: 300, y: 500, width: 200, height: 20 }, speed: 90 }], hiddenConveyors: [{ rect: { x: 500, y: 500, width: 200, height: 20 }, speed: -330 }] });
+    const world = new World(meet);
+    standAt(world, 480); // 가운데 493 — 보이는 벨트
+    world.update(dt, right);
+    expect(world.player.vx).toBe(SPEED + 90);
+    standAt(world, 490); // 가운데 503 — 숨은 벨트
+    world.update(dt, right);
+    expect(world.player.vx).toBe(SPEED - 330);
+  });
 });

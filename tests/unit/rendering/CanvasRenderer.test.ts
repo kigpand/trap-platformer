@@ -346,6 +346,20 @@ describe('CanvasRenderer timed solids', () => {
     now.mockRestore();
   });
 
+  it('slides the hidden conveyor pattern by 1px between nearby frames, even after minutes (no jump when the offset wraps)', () => {
+    // Codex 리뷰: 오프셋을 % 4096으로 되감았는데 바닥 무늬는 4096px마다 반복되지 않아, 약 4분 8초마다 무늬가 순간적으로 바뀌었다.
+    const ground = { x: 0, y: 500, width: 2000, height: 120 };
+    const hidden = new World(testLevel({ solids: [ground], hiddenConveyors: [{ rect: { x: 300, y: 500, width: 200, height: 20 }, speed: -330 }] }));
+    const area = { x: 300, y: 500, width: 200, height: 20 };
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValue(248_210); // 오프셋 −4095
+    const before = pixels(renderFills(hidden), area);
+    now.mockReturnValue(248_220); // 오프셋 −4096(예전에는 0으로 되감김)
+    const after = pixels(renderFills(hidden), area);
+    now.mockRestore();
+    for (let y = 500; y < 520; y++) for (let x = 320; x < 480; x++) expect(after.get(`${x},${y}`), `${x},${y}`).toBe(before.get(`${x + 1},${y}`)); // 왼쪽으로 1px
+  });
+
   it('flashes the rhythm platform before it vanishes and leaves a ghost while it is gone', () => {
     const rect = { x: 300, y: 500, width: 80, height: 20 };
     const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 200, height: 120 }], rhythmPlatforms: [{ rect, period: 2, onDuration: 1.2, offset: 0 }] }));
