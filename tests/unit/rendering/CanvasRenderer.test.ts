@@ -323,6 +323,16 @@ describe('CanvasRenderer timed solids', () => {
     expect(renderFills(world).some((f) => f.x === door.x && f.y === 50 && f.height === door.height)).toBe(true);
   });
 
+  it('draws the drawbridge across the pit, and standing at the far end while raised', () => {
+    const bridge = { x: 260, y: 500, width: 240, height: 20 };
+    const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 260, height: 120 }], drawbridges: [{ bridge, trigger: { x: 180, y: 300, width: 20, height: 200 } }] }));
+    expect(renderFills(world).some((f) => f.x === 260 && f.y === 500 && f.width === 240)).toBe(true);
+    world.drawbridges[0].phase = 'up';
+    const fills = renderFills(world);
+    expect(fills.some((f) => f.x === 480 && f.y === 280 && f.height === 240)).toBe(true);
+    expect(fills.some((f) => f.x === 260 && f.y === 500 && f.width === 240)).toBe(false);
+  });
+
   it('flashes the rhythm platform before it vanishes and leaves a ghost while it is gone', () => {
     const rect = { x: 300, y: 500, width: 80, height: 20 };
     const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 200, height: 120 }], rhythmPlatforms: [{ rect, period: 2, onDuration: 1.2, offset: 0 }] }));

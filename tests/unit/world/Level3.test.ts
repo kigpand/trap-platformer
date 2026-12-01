@@ -138,9 +138,19 @@ describe('LEVEL_3 (hard)', () => {
     expect(plat.x + plat.width).toBeGreaterThan(15800);
   });
 
+  it('leaves at least 20 frames to start running after the drawbridge lies down (human-hand floor is 6)', () => {
+    // 주기형 들리는 다리(#35): 놓이는 순간 바로 달려야 하지만, 사람 손 여유 하한(6프레임)보다 넉넉해야 한다(지금 27프레임).
+    const late = respawnAt(13);
+    playSolution(late, CEILING_FAKE_SPRING.slice(0, 2));
+    for (let i = 0; i < 20; i++) late.update(dt, { horizontal: 0, jumpPressed: false, restartPressed: false });
+    for (let i = 0; i < 200 && late.player.x < 15560; i++) late.update(dt, { horizontal: 1, jumpPressed: false, restartPressed: false });
+    expect(late.deaths).toBe(1);
+    expect(late.player.x).toBeGreaterThanOrEqual(15560);
+  });
+
   it('still bounces the spring back onto flat ground (passing up through the platform)', () => {
     const world = respawnAt(13);
-    playSolution(world, [...CEILING_FAKE_SPRING.slice(0, 2), { run: 15900 }]); // 발판에서 내려와 그대로 스프링으로
+    playSolution(world, [...CEILING_FAKE_SPRING.slice(0, 4), { run: 15900 }]); // 발판에서 내려와 그대로 스프링으로
     for (let i = 0; i < 300 && (world.flight !== null || !world.player.grounded); i++) world.update(dt, { horizontal: 0, jumpPressed: false, restartPressed: false });
     expect(world.springFloors[0].bounced).toBe(true);
     expect(world.deaths).toBe(1); // 체크포인트로 보내려던 사망 1회뿐
@@ -209,6 +219,10 @@ describe('LEVEL_3 (hard)', () => {
     fake.collapseFakeFloor();
     until(fake, 0, () => fake.deaths > 1);
     dies(fake, 'fakeClear');
+    // 들리는 다리(#35): 체크포인트 14에서 그대로 달리면 세워진 다리 아래 구덩이에 빠진다
+    const bridge = respawnAt(13);
+    until(bridge, 1, () => bridge.deaths > 1);
+    dies(bridge, 'drawbridge');
   });
 
   it('flings back into the pit behind from anywhere in the fling zone at the end of the ice', () => {
