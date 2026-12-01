@@ -5,7 +5,7 @@ import { hillColumns } from '../world/level';
 import {
   drawPixelSprite, ENEMY_WALK_1, ENEMY_WALK_2, PLAYER_IDLE, PLAYER_JUMP, PLAYER_WALK_1, PLAYER_WALK_2,
 } from './Sprites';
-import { arrowRect, boulderRect, pipeEnemyRect, sinkingPipeRects, stoneRect, ceilingRect, descendingRect, gemRect, rhythmPhase, SHADOW_DELAY_STEPS, shadowRect, dodgingRect, vanishingTile, vanishingTileCount, type DeathMark, type World } from '../world/World';
+import { arrowRect, boulderRect, pipeEnemyRect, sinkingPipeRects, stoneRect, ceilingRect, descendingRect, gemRect, rhythmPhase, SHADOW_DELAY_STEPS, shadowRect, shutterRect, dodgingRect, vanishingTile, vanishingTileCount, type DeathMark, type World } from '../world/World';
 import type { Rect } from '../physics/AABB';
 import { drawBackground } from './background';
 import { drawBlock, drawConveyor, drawGround, drawMud, drawPipe, drawPlatform, drawTrampoline, drawWind, GROUND_FILL } from './terrain';
@@ -268,6 +268,13 @@ export class CanvasRenderer {
       const r = descendingRect(c);
       drawBlock(ctx, r, view, 'bottom'); // 아랫면 테두리(내려오는 쪽)
       if (this.debug) { const t = c.config.trigger; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x, t.y, t.width, t.height); }
+    }
+    // #34 내려오는 셔터 문: 위에서 내려온 기둥처럼 현재 위치에 평범한 블록으로 그린다(아랫면 테두리 — 닫히는 쪽, 트리거는 디버그에서만).
+    for (const s of world.shutterDoors) {
+      const r = shutterRect(s);
+      if (!inView(r)) continue;
+      drawBlock(ctx, r, view, 'bottom');
+      if (this.debug) { const t = s.config.trigger; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x, t.y, t.width, t.height); }
     }
     // #27 박자 발판: 나타나 있으면 일반 발판, 사라지기 0.3초 전에는 0.1초마다 깜박이고, 사라진 동안은 흐린 자리만 보인다.
     for (const rp of level.rhythmPlatforms) {

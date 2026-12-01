@@ -35,6 +35,9 @@ export interface Shadow { trigger: Rect; endX: number }
 export interface HeavyZone { zone: Rect; jumpSpeed: number }
 // 내려오는 천장(#25): trigger에 처음 들어오면 block이 speed(px/s, 기본 60)로 내려와 아랫면이 floorY에 닿으면 멈춘다.
 export interface DescendingCeiling { block: Rect; trigger: Rect; speed: number; floorY: number }
+// 내려오는 셔터 문(#34): door는 열린(걸려 있는) 위치 — 아래 끝과 바닥(floorY) 사이가 지나갈 틈. 트리거에 들어서면 빠르게 닫혔다가
+// 잠시 뒤 다시 올라간다(World의 SHUTTER_* 상수).
+export interface ShutterDoor { door: Rect; trigger: Rect; floorY: number }
 // 박자 발판(#27): 목숨이 시작된 뒤 t초에 ((t + offset) mod period) < onDuration이면 나타나 있다(솔리드).
 export interface RhythmPlatform { rect: Rect; period: number; onDuration: number; offset: number }
 // 화살 발사대(#26): trigger에 처음 들어온 뒤 화살마다 delay초에 경고, 0.4초 뒤 fromX(화살 왼쪽 끝)에서 나타나 toX를 향해
@@ -105,6 +108,7 @@ export interface Level {
   shadows: readonly Shadow[]; // #22 따라 하는 그림자
   heavyZones: readonly HeavyZone[]; // #24 무거운 신발 구간
   descendingCeilings: readonly DescendingCeiling[]; // #25 내려오는 천장
+  shutterDoors: readonly ShutterDoor[]; // #34 내려오는 셔터 문
   rhythmPlatforms: readonly RhythmPlatform[]; // #27 박자 발판
   arrowTraps: readonly ArrowTrap[]; // #26 화살 발사대
   mirrorEnemies: readonly MirrorEnemy[]; // #29 따라 뛰는 적
@@ -382,6 +386,9 @@ export const LEVEL_2: Level = defineLevel({
   reverseZones: [{ x: 5150, y: 300, width: 240, height: 200 }],
   // 따라오는 돌덩이: 트리거(11,700) 160px 넘게 뒤(11,400)에서 나타나 13,000까지. 길에는 달리며 넘는 구덩이(80px) 하나뿐.
   boulders: [{ trigger: { x: 11700, y: 300, width: 40, height: 200 }, startX: 11400, endX: 13000, y: 440 }],
+  // 내려오는 셔터 문(#34, 2026-12-01): 세 번째 착지 발판·파이프 너머 평지, 체크포인트 12(11300) 앞. 문(11080) 바로 앞 트리거(11056)에 달려 들어가면
+  // 문 아래에서 깔리고, 트리거에서 멈춰 닫혔다 다시 올라가길 기다리면 지나간다.
+  shutterDoors: [{ door: { x: 11080, y: 0, width: 40, height: 420 }, trigger: { x: 11056, y: 300, width: 14, height: 200 }, floorY: 500 }],
   // 착지 예측 가시: 턱(6700) 앞 60px. 그 안에서 뛰면 착지 지점에 가시. 구역 앞에서 뛰면 턱 위에 내려선다.
   landingSpikeZones: [{ x: 6620, y: 300, width: 60, height: 200 }],
   // 무거운 신발: 구덩이(6200) 앞 20px(구덩이 100px — 일찍 뛰는 출발 구간 27px, traps-spec #24 실측).

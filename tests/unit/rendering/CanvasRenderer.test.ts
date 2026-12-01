@@ -315,6 +315,14 @@ describe('CanvasRenderer timed solids', () => {
     expect(renderFills(world).some((f) => f.x === block.x && f.y === y && f.height === block.height)).toBe(true);
   });
 
+  it('draws the shutter door where it is now', () => {
+    const door = { x: 600, y: 0, width: 40, height: 420 };
+    const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 2000, height: 120 }], shutterDoors: [{ door, trigger: { x: 576, y: 300, width: 14, height: 200 }, floorY: 500 }] }));
+    expect(renderFills(world).some((f) => f.x === door.x && f.y === 0 && f.height === door.height)).toBe(true);
+    world.shutterDoors[0].y = 50; // 닫히는 중
+    expect(renderFills(world).some((f) => f.x === door.x && f.y === 50 && f.height === door.height)).toBe(true);
+  });
+
   it('flashes the rhythm platform before it vanishes and leaves a ghost while it is gone', () => {
     const rect = { x: 300, y: 500, width: 80, height: 20 };
     const world = new World(testLevel({ solids: [{ x: 0, y: 500, width: 200, height: 120 }], rhythmPlatforms: [{ rect, period: 2, onDuration: 1.2, offset: 0 }] }));

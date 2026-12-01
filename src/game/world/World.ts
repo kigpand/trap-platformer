@@ -2,7 +2,7 @@ import { overlaps, type Rect } from '../physics/AABB';
 import { createPlayer, GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, PLAYER_HEIGHT, PLAYER_WIDTH, SPEED, type Player } from '../entities/Player';
 import { createEnemy, ENEMY_HEIGHT, ENEMY_SPEED, ENEMY_WIDTH, updateEnemy, type Enemy } from '../entities/Enemy';
 import { moveWithCollisions } from '../physics/Collision';
-import type { AmbushEnemy, Arrow, ArrowTrap, BaitGem, Boulder, CountingPlatform, MirrorEnemy, DescendingCeiling, RhythmPlatform, Shadow, DodgingPlatform, FallingCeiling, FakeGoal, Level, PopUpSpike, SkyDrop, SkyDropGroup, SpringFloor, PipeEnemy, SinkingPipe, RollingStone } from './level';
+import type { AmbushEnemy, Arrow, ArrowTrap, BaitGem, Boulder, CountingPlatform, MirrorEnemy, DescendingCeiling, RhythmPlatform, Shadow, ShutterDoor, DodgingPlatform, FallingCeiling, FakeGoal, Level, PopUpSpike, SkyDrop, SkyDropGroup, SpringFloor, PipeEnemy, SinkingPipe, RollingStone } from './level';
 import { staticSolids } from './level';
 import { cameraX, VIEW_WIDTH } from './viewport';
 
@@ -246,6 +246,18 @@ function createDescendingCeilings(level: Level): DescendingCeilingState[] {
   return level.descendingCeilings.map((config) => ({ config, phase: 'idle', y: config.block.y }));
 }
 export function descendingRect(c: DescendingCeilingState): Rect { return { ...c.config.block, y: c.y }; }
+// #34 내려오는 셔터 문: 트리거 스텝부터 SHUTTER_DROP_SPEED로 바닥까지 닫혀(겹치면 깔림) SHUTTER_CLOSED_TIME 동안 닫혀 있다가
+// SHUTTER_RISE_SPEED로 처음 높이까지 올라간 뒤 그 목숨 동안은 열려 있다. 문은 언제나 현재 위치의 솔리드다.
+// 380px/s: 트리거(문 앞 24px)에서 달려 들어오는 플레이어가 문 아래로 다 들어간 뒤에야 아랫면이 머리 높이를 지난다 — 더 빠르면 닫히는 문이
+// 벽처럼 앞을 막아 깔리지 않는다.
+export const SHUTTER_DROP_SPEED = 380;
+export const SHUTTER_CLOSED_TIME = 1.0;
+export const SHUTTER_RISE_SPEED = 160;
+export interface ShutterDoorState { readonly config: ShutterDoor; phase: 'open' | 'closing' | 'closed' | 'opening' | 'done'; y: number; timer: number }
+function createShutterDoors(level: Level): ShutterDoorState[] {
+  return level.shutterDoors.map((config) => ({ config, phase: 'open', y: config.door.y, timer: 0 }));
+}
+export function shutterRect(s: ShutterDoorState): Rect { return { ...s.config.door, y: s.y }; }
 // #27 박자 발판의 t초 상태: 나타나 있는지와, 사라지기 0.3초 전 깜박임 구간인지. World와 렌더러가 같은 계산을 쓴다.
 export function rhythmPhase(r: RhythmPlatform, t: number): { solid: boolean; warning: boolean } {
   const phase = (((t + r.offset) % r.period) + r.period) % r.period;
@@ -307,7 +319,7 @@ function createFallingCeilings(level: Level): FallingCeilingState[] {
 export type DeathCauseKind =
   | 'hiddenBlock' | 'fallingPlatform' | 'ambush' | 'hazard' | 'conditional' | 'enemy'
   | 'vanishingGround' | 'invisibleBlock' | 'dodgingPlatform' | 'fallingCeiling' | 'popUpSpikes'
-  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
+  | 'fakeCheckpoint' | 'fleeingGoal' | 'skyDrop' | 'flingJump' | 'reverseZone' | 'fakeClear' | 'boulder' | 'baitGem' | 'landingSpikes' | 'shadow' | 'heavyShoes' | 'ice' | 'descendingCeiling' | 'shutterDoor' | 'rhythmPlatform' | 'arrow' | 'mirrorEnemy' | 'countingPlatform' | 'pipeEnemy' | 'sinkingPipe' | 'rollingStone';
 // 놀리는 문구의 종류: 사망 원인 + 죽지 않는 문구(17번 스프링 바닥이 튕길 때, 21번 미끼 보물을 먹을 때 같은 자리에 띄운다).
 export type TauntKind = DeathCauseKind | 'springFloor' | 'baitGemPickup';
 // 당한 함정 통계의 종류: 사망 원인 + 원인 없는 낙사.
@@ -384,6 +396,7 @@ export interface LifeState {
   landingSpikes: LandingSpikeState[];
   shadows: ShadowState[];
   descendingCeilings: DescendingCeilingState[];
+  shutterDoors: ShutterDoorState[];
   arrowTraps: ArrowTrapState[];
   mirrorEnemies: MirrorEnemyState[];
   countingPlatforms: CountingPlatformState[];
@@ -413,6 +426,7 @@ export function createLifeState(level: Level): LifeState {
     landingSpikes: level.landingSpikeZones.map((zone) => ({ zone, fired: false, spikes: null, armed: false })),
     shadows: createShadows(level),
     descendingCeilings: createDescendingCeilings(level),
+    shutterDoors: createShutterDoors(level),
     arrowTraps: createArrowTraps(level),
     mirrorEnemies: createMirrorEnemies(level),
     countingPlatforms: createCountingPlatforms(level),
@@ -446,6 +460,7 @@ export class World implements LifeState {
   landingSpikes!: LandingSpikeState[];
   shadows!: ShadowState[];
   descendingCeilings!: DescendingCeilingState[];
+  shutterDoors!: ShutterDoorState[];
   arrowTraps!: ArrowTrapState[];
   mirrorEnemies!: MirrorEnemyState[];
   countingPlatforms!: CountingPlatformState[];
@@ -521,6 +536,7 @@ export class World implements LifeState {
     for (const d of this.dodgingPlatforms) rects.push(dodgingRect(d));
     for (const fg of this.fakeGoals) if (!fg.collapsed) rects.push(...fg.config.floor);
     for (const c of this.descendingCeilings) rects.push(descendingRect(c));
+    for (const s of this.shutterDoors) rects.push(shutterRect(s));
     for (const r of this.level.rhythmPlatforms) if (rhythmPhase(r, this.lifeTime).solid) rects.push(r.rect);
     for (const c of this.countingPlatforms) if (c.solid) rects.push(c.config.rect);
     for (const sp of this.sinkingPipes) rects.push(...sinkingPipeRects(sp));
@@ -593,9 +609,9 @@ export class World implements LifeState {
     this.updateCollapses(dt);
     this.applyInput(dt, input);
     const wasAirborne = this.moveAndLand(dt);
-    const { crushedBy, squashedBy } = this.updateTraps(dt, wasAirborne);
+    const { crushedBy, squashedBy, shutBy } = this.updateTraps(dt, wasAirborne);
     this.saveCheckpoints();
-    this.resolveOutcome(crushedBy, squashedBy);
+    this.resolveOutcome(crushedBy, squashedBy, shutBy);
   }
   // 1. 시계·박자 발판·놀리는 문구·사망 원인 표시의 시간을 흘린다.
   private tickTimers(dt: number): void {
@@ -802,7 +818,7 @@ export class World implements LifeState {
   }
   // 5. 이동을 마친 위치로 함정·적을 갱신한다. 깔림 판정은 사망 판정(7)에서 쓰도록 돌려준다.
   // 순서가 동작의 일부다(같은 스텝 안에서 앞 함정의 결과를 뒤 함정이 본다) — 나눈 메서드를 원래 순서대로 부른다.
-  private updateTraps(dt: number, wasAirborne: boolean): { crushedBy: FallingCeilingState | null; squashedBy: DescendingCeilingState | null } {
+  private updateTraps(dt: number, wasAirborne: boolean): { crushedBy: FallingCeilingState | null; squashedBy: DescendingCeilingState | null; shutBy: ShutterDoorState | null } {
     this.updateZoneTraps();
     this.updateEnemies(dt);
     this.updateMovingTargets(dt, wasAirborne);
@@ -1025,7 +1041,7 @@ export class World implements LifeState {
     }
   }
   // 5-8. 내려오는 천장(#25)·떨어지는 천장(#9). 깔림 판정을 돌려준다.
-  private updateCeilings(dt: number): { crushedBy: FallingCeilingState | null; squashedBy: DescendingCeilingState | null } {
+  private updateCeilings(dt: number): { crushedBy: FallingCeilingState | null; squashedBy: DescendingCeilingState | null; shutBy: ShutterDoorState | null } {
     const p = this.player;
     // #25 내려오는 천장: 트리거 스텝부터 일정 속도로 내려와, 플레이어와 겹치면 깔린다(9번처럼 이동 뒤 확인).
     let squashedBy: DescendingCeilingState | null = null;
@@ -1039,6 +1055,24 @@ export class World implements LifeState {
       c.y = Math.min(stopY, c.y + c.config.speed * dt);
       if (c.y >= stopY - 1e-6) { c.y = stopY; c.phase = 'stopped'; this.trapEvent('slam', descendingRect(c)); }
       if (overlaps(p, descendingRect(c))) squashedBy = c;
+    }
+
+    // #34 내려오는 셔터 문: 닫히는 동안 플레이어와 겹치면 깔린다(내려오는 천장처럼 이동 뒤 확인). 닫힌 뒤·올라가는 동안은 벽일 뿐이다.
+    let shutBy: ShutterDoorState | null = null;
+    for (const s of this.shutterDoors) {
+      const closedY = s.config.floorY - s.config.door.height;
+      if (s.phase === 'open' && overlaps(p, s.config.trigger)) s.phase = 'closing';
+      if (s.phase === 'closing') {
+        s.y = Math.min(closedY, s.y + SHUTTER_DROP_SPEED * dt);
+        if (overlaps(p, shutterRect(s))) shutBy = s;
+        if (s.y >= closedY - 1e-6) { s.y = closedY; s.phase = 'closed'; s.timer = SHUTTER_CLOSED_TIME; this.trapEvent('slam', shutterRect(s)); }
+      } else if (s.phase === 'closed') {
+        s.timer -= dt;
+        if (s.timer <= 1e-6) s.phase = 'opening';
+      } else if (s.phase === 'opening') {
+        s.y = Math.max(s.config.door.y, s.y - SHUTTER_RISE_SPEED * dt);
+        if (s.y <= s.config.door.y + 1e-6) { s.y = s.config.door.y; s.phase = 'done'; }
+      }
     }
 
     // #9 떨어지는 천장: 떨어지는 중 플레이어와 겹치면 깔림(착지 판정보다 먼저 확인해 서 있는 플레이어 위로 떨어져도 깔린다).
@@ -1057,7 +1091,7 @@ export class World implements LifeState {
       if (ground) { c.y = ground.y - c.config.block.height; c.vy = 0; c.phase = 'landed'; this.trapEvent('slam', ceilingRect(c)); }
       else if (c.y > this.level.height + 100) c.phase = 'gone';
     }
-    return { crushedBy, squashedBy };
+    return { crushedBy, squashedBy, shutBy };
   }
   // 5-9. 갑자기 출현하는 적(#3)과 조건부 함정(#5)의 머문 시간.
   private updateAmbushes(dt: number): void {
@@ -1093,11 +1127,12 @@ export class World implements LifeState {
     }
   }
   // 7. 사망 판정(먼저 걸린 원인 하나로 재시작), 가짜 클리어·클리어, 낙사.
-  private resolveOutcome(crushedBy: FallingCeilingState | null, squashedBy: DescendingCeilingState | null): void {
+  private resolveOutcome(crushedBy: FallingCeilingState | null, squashedBy: DescendingCeilingState | null, shutBy: ShutterDoorState | null): void {
     const p = this.player;
     if (p.grounded) this.lastFootY = p.y + p.height;
     if (crushedBy) { this.reset(true, { rect: crushedBy.config.block, kind: 'fallingCeiling' }); return; }
     if (squashedBy) { this.reset(true, { rect: union(squashedBy.config.block, squashedBy.config.trigger), kind: 'descendingCeiling' }); return; }
+    if (shutBy) { this.reset(true, { rect: union({ ...shutBy.config.door, height: shutBy.config.floorY - shutBy.config.door.y }, shutBy.config.trigger), kind: 'shutterDoor' }); return; }
     const hazard = this.level.hazards.find((h) => overlaps(p, h));
     if (hazard) { this.reset(true, { rect: hazard, kind: 'hazard' }); return; }
     const arrowTrap = this.arrowTraps.find((t) => t.arrows.some((a) => a.phase === 'flying' && overlaps(p, arrowRect(a))));
