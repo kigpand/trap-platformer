@@ -3,7 +3,7 @@ import { World } from '../../../src/game/world/World';
 import { LEVEL_1, LEVEL_2 } from '../../../src/game/world/level';
 import { autoplayUntil, runToGoal } from './autopilot';
 import { playSolution, type Step } from './solution';
-import { AFTER_CP2, ARROWS, BOULDER, COUNTING, COURSE, STONE_WIND, DODGE, FLEEING_GOAL, FULL, HEAVY, LANDING_SPIKES, mirror, MIRROR, REVERSE, SPIKES_AND_FAKE, TAUNTING, VANISHING_CEILING_ENEMY } from './level2Solution';
+import { AFTER_CP2, ARROWS, BOULDER, COUNTING, SHUTTER, COURSE, STONE_WIND, DODGE, FLEEING_GOAL, FULL, HEAVY, LANDING_SPIKES, mirror, MIRROR, REVERSE, SPIKES_AND_FAKE, TAUNTING, VANISHING_CEILING_ENEMY } from './level2Solution';
 import { dt } from './fixtures';
 import { respawnFrom } from './respawn';
 import { jumpSlack } from './tolerance';
@@ -66,12 +66,12 @@ describe('LEVEL_2', () => {
     ['checkpoint 3 (before the spikes and fake checkpoint)', 2, [{ wait: 0.6 }, ...SPIKES_AND_FAKE, ...VANISHING_CEILING_ENEMY, ...DODGE, ...TAUNTING]],
     ['checkpoint 4 (before the falling ceiling)', 3, [{ wait: 0.6 }, ...VANISHING_CEILING_ENEMY, ...DODGE, ...TAUNTING]],
     ['checkpoint 5 (before the fling jump)', 4, TAUNTING],
-    ['checkpoint 6 (before the reverse zone)', 5, [...REVERSE, ...HEAVY, ...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
-    ['checkpoint 7 (before the heavy shoes)', 6, [...HEAVY, ...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
-    ['checkpoint 8 (before the landing spikes)', 7, [...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
-    ['checkpoint 9 (before the arrows)', 8, [...ARROWS, ...MIRROR, ...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
-    ['checkpoint 10 (before the mirror enemy)', 9, [...MIRROR, ...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
-    ['checkpoint 11 (before the third-landing platform)', 10, [...COUNTING, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 6 (before the reverse zone)', 5, [...REVERSE, ...HEAVY, ...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 7 (before the heavy shoes)', 6, [...HEAVY, ...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 8 (before the landing spikes)', 7, [...LANDING_SPIKES, ...ARROWS, ...MIRROR, ...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 9 (before the arrows)', 8, [...ARROWS, ...MIRROR, ...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 10 (before the mirror enemy)', 9, [...MIRROR, ...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
+    ['checkpoint 11 (before the third-landing platform)', 10, [...COUNTING, ...SHUTTER, ...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
     ['checkpoint 12 (before the boulder)', 11, [...BOULDER, ...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
     ['checkpoint 13 (before the hill with the rolling stone)', 12, [...STONE_WIND, ...COURSE, ...FLEEING_GOAL]],
     ['checkpoint 14 (before the obstacle course)', 13, [{ wait: 0.6 }, ...COURSE, ...FLEEING_GOAL]],
@@ -257,6 +257,11 @@ describe('LEVEL_2', () => {
     playSolution(pipe, COUNTING.slice(0, 4));
     until(pipe, 1, () => pipe.deaths > 1);
     dies(pipe, 'pipeEnemy');
+    // 셔터 문(#34): 파이프를 넘은 뒤 그대로 달려가면 문 아래에서 깔린다
+    const shutter = cp(10);
+    playSolution(shutter, COUNTING);
+    until(shutter, 1, () => shutter.deaths > 1);
+    dies(shutter, 'shutterDoor');
     // 따라오는 돌덩이: 트리거를 지나 멈추면 깔린다
     const boulder = cp(11);
     playSolution(boulder, [{ run: 11760 }]);

@@ -248,6 +248,7 @@ function landingPredictionViolations(level: Level): Rect[] {
     ...level.dodgingPlatforms.flatMap((d) => [d.platform, { ...d.platform, ...d.to }]),
     ...level.fallingCeilings.map((c) => c.block), ...level.fakeGoals.flatMap((g) => g.floor),
     ...level.descendingCeilings.map((c) => ({ ...c.block, height: c.floorY - c.block.y })), // 내려오며 지나가는 범위 전체
+    ...level.shutterDoors.map((s) => ({ ...s.door, height: s.floorY - s.door.y })), // 셔터 문(#34)도 닫히며 지나가는 범위 전체(Codex 리뷰)
     ...level.rhythmPlatforms.map((r) => r.rect), ...level.countingPlatforms.map((c) => c.rect),
     ...level.sinkingPipes.map((sp) => ({ ...sp.pipe, height: level.height - sp.pipe.y })), // 가라앉으며 지나가는 범위 전체
     ...level.windZones.map((w) => w.zone), // 바람은 솔리드가 아니지만 예측(평소 중력)과 실제 궤적을 어긋나게 한다
@@ -290,13 +291,14 @@ describe('landing-spike prediction rule', () => {
 describe('landing-spike prediction rule covers timed solids', () => {
   const zone = { x: 540, y: 300, width: 60, height: 200 };
   const ground = { x: 0, y: 500, width: 2000, height: 120 };
-  it('rejects a descending ceiling, a rhythm platform or a third-landing platform on the predicted path', () => {
+  it('rejects a descending ceiling, a rhythm platform, a third-landing platform or a shutter door on the predicted path', () => {
     const ceiling = { block: { x: 650, y: 200, width: 60, height: 40 }, trigger: { x: 900, y: 300, width: 40, height: 200 }, speed: 60, floorY: 500 };
     expect(landingPredictionViolations(testLevel({ solids: [ground], landingSpikeZones: [zone], descendingCeilings: [ceiling] }))).toHaveLength(1);
     const rhythm = { rect: { x: 640, y: 440, width: 60, height: 20 }, period: 2, onDuration: 1, offset: 0 };
     expect(landingPredictionViolations(testLevel({ solids: [ground], landingSpikeZones: [zone], rhythmPlatforms: [rhythm] }))).toEqual([rhythm.rect]);
     const counting = { rect: { x: 640, y: 440, width: 60, height: 20 }, landings: 3 };
-    expect(landingPredictionViolations(testLevel({ solids: [ground], landingSpikeZones: [zone], countingPlatforms: [counting] }))).toEqual([counting.rect]);
+    expect(landingPredictionViolations(testLevel({ solids: [ground], landingSpikeZones: [zone], countingPlatforms: [counting] }))).toEqual([counting.rect]);    const shutter = { door: { x: 650, y: 0, width: 40, height: 420 }, trigger: { x: 626, y: 300, width: 14, height: 200 }, floorY: 500 };
+    expect(landingPredictionViolations(testLevel({ solids: [ground], landingSpikeZones: [zone], shutterDoors: [shutter] }))).toHaveLength(1);
   });
 });
 

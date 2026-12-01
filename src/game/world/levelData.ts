@@ -35,6 +35,7 @@ const EMPTY_FEATURES: Pick<Level, FeatureKey> = {
   shadows: [],
   heavyZones: [],
   descendingCeilings: [],
+  shutterDoors: [],
   rhythmPlatforms: [],
   arrowTraps: [],
   mirrorEnemies: [],
