@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, levelHash, textHash, loadDeathLog, MAX_LOGGED_MARKS, parseDeathLog, recordDeath } from '../../../src/game/core/deathLogStore';
 import { LEVELS } from '../../../src/game/world/level';
+import { defineLevel } from '../../../src/game/world/levelData';
 import { testLevel } from '../world/fixtures';
 
 // 누적 사망 기록(docs/game-design.md "기록"): 레벨마다 원인별 사망 수와 자리를 localStorage에 쌓는다.
@@ -86,5 +87,12 @@ describe('death log store', () => {
       expect(levelHash(level), `level ${i + 1}`).toBe(legacyHash(level));
     }
     expect(withDoor).toBe(1);
+  });
+
+  it('keeps the hash of a fixed level the same as before the new trap fields (register new Level fields in ADDED_LEVEL_FIELDS)', () => {
+    // 배치를 고정한 시험용 레벨을 지금의 defineLevel로 만든다. 새 Level 필드를 빈 값으로 더하고 deathLogStore.ts의 ADDED_LEVEL_FIELDS에
+    // 등록하지 않으면 이 해시가 바뀌어, 그 함정이 없는 모든 레벨의 저장 기록을 잃는다(Codex 리뷰). 값은 셔터 문(#34) 이전 코드(a8216b5)에서 잰 것.
+    const fixed = defineLevel({ width: 2000, height: 620, spawn: { x: 65, y: 350 }, solids: [{ x: 0, y: 500, width: 2000, height: 120 }], goal: { x: 1900, y: 440, width: 40, height: 60 }, checkpoints: [] });
+    expect(levelHash(fixed)).toBe('dcd2d5a3');
   });
 });

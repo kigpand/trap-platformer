@@ -13,7 +13,8 @@ const KEY_PREFIX = 'trap-runner:deaths:v1:';
 // 레벨 데이터의 짧은 해시(FNV-1a 32비트). 배치가 바뀌면 키가 바뀌어 예전 자리 기록을 더 읽지 않는다 — 옮긴 함정 자리를
 // 가리키는 낡은 표식이 섞이지 않게(2026-11-24 프로젝트 오너 결정). 레벨 데이터는 defineLevel로 만든 평범한 객체라 JSON이 결정적이다.
 // 나중에 Level에 더한 필드는 비어 있으면 해시에서 뺀다 — 빈 필드가 생긴 것만으로 그 함정이 없는 레벨의 해시가 바뀌면, 배치가
-// 그대로인데도 저장된 누적 사망 기록·고스트·구간 기록을 더 읽지 못한다(Codex 리뷰, 2026-12-01). 새 Level 필드는 여기에 더한다.
+// 그대로인데도 저장된 누적 사망 기록·고스트·구간 기록을 더 읽지 못한다(Codex 리뷰, 2026-12-01). 새 Level 필드는 여기에 더한다 —
+// 빠뜨리면 deathLogStore.test.ts의 고정 해시 테스트가 실패한다.
 const ADDED_LEVEL_FIELDS: ReadonlySet<string> = new Set(['shutterDoors']);
 export function levelHash(level: Level): string {
   return textHash(JSON.stringify(level, function (this: unknown, key: string, value: unknown) {
