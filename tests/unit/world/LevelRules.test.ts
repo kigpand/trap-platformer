@@ -37,6 +37,20 @@ describe('level placement rules (every level)', () => {
     }
   });
 
+  it('places fake pit spikes above a walking head, low enough to catch a jump over the pit (traps-spec #37)', () => {
+    // Codex 리뷰: 명세의 높이(바닥 위 80~120px)가 실제 데이터(40~120px)와 달랐다 — 데이터로 확인한다.
+    for (const [i, level] of LEVELS.entries()) {
+      for (const pit of level.fakePits) {
+        const bottom = pit.spikes.y + pit.spikes.height;
+        expect(bottom, `level ${i + 1} fake pit at ${pit.floor.x}`).toBeLessThan(pit.floor.y - 32); // 걸어가는 머리보다 위
+        expect(pit.floor.y - bottom, `level ${i + 1} fake pit at ${pit.floor.x}`).toBeLessThanOrEqual(40); // 바닥 위 40px 이하부터
+        expect(pit.spikes.x).toBeLessThanOrEqual(pit.floor.x);
+        expect(pit.spikes.x + pit.spikes.width).toBeGreaterThanOrEqual(pit.floor.x + pit.floor.width); // 구덩이 위 전체
+      }
+    }
+    expect(LEVELS.some((l) => l.fakePits.length > 0)).toBe(true);
+  });
+
   it('shows each fake safe zone on screen right after respawning at the checkpoint before it', () => {
     // 코덱스 리뷰: 레벨 3 체크포인트 3(3200)에서 재시작하면 가짜 안전지대(3920)가 화면 밖이라, 사망 원인 표시를
     // 재시작 화면에서 바로 볼 수 없었다. 이 규칙은 가짜 안전지대 앞에 건너뛸 수 없는 체크포인트를 두는 이유다.
