@@ -5,7 +5,7 @@ import { MEDAL_NAMES, MedalBadge } from './components/Medal';
 import { MEDAL_TIMES, medalFor } from './game/world/medals';
 import { ClockIcon, FlagIcon, PauseIcon, PlayIcon, RestartIcon, SkullIcon, SoundIcon, TrophyIcon } from './components/Icons';
 import type { HudSnapshot } from './game/core/GameController';
-import { rankDeaths, TAUNTS } from './game/rendering/taunts';
+import { rankDeaths, repeatLine, TAUNTS } from './game/rendering/taunts';
 import './style.css';
 
 // 완료 화면: 이번 판에서 그 레벨에 가장 많이 당한 함정.
@@ -98,7 +98,7 @@ function DeathRanking({ ranking }: { ranking: ReturnType<typeof rankDeaths> }) {
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<HudSnapshot>({
-    debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, runDeathsByKind: {},
+    debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, deathRepeat: 0, runDeathsByKind: {},
     paused: false, muted: false, volume: 0.8, level: 1, levelCount: 1, best: null, bests: [], newRecord: false, levelDeaths: [], split: null, splitSummary: null, splitTable: null,
   });
   const [announcement, setAnnouncement] = useState('');
@@ -137,7 +137,8 @@ export default function App() {
     if (snapshot.deaths !== prevDeaths.current) {
       prevDeaths.current = snapshot.deaths;
       // 함정에 당했으면 캔버스와 같은 놀리는 문구를 덧붙인다(docs/game-design.md "놀리는 사망 메시지").
-      const taunt = snapshot.deathKind ? ` ${TAUNTS[snapshot.deathKind]}` : '';
+      const again = snapshot.deathKind ? repeatLine(snapshot.deathRepeat) : null;
+      const taunt = snapshot.deathKind ? ` ${TAUNTS[snapshot.deathKind]}${again ? ` ${again}` : ''}` : '';
       setAnnouncement(`사망 ${snapshot.deaths}번째 — ${snapshot.checkpoint ? '체크포인트에서' : '처음부터'} 다시 시작합니다.${taunt}`);
       prevCleared.current = false;
       return;
@@ -147,7 +148,7 @@ export default function App() {
       prevCleared.current = false;
       setAnnouncement('다시 진행 중');
     }
-  }, [snapshot.level, snapshot.levelCount, snapshot.cleared, snapshot.deaths, snapshot.checkpoint, snapshot.time, snapshot.runDeaths, snapshot.newRecord, snapshot.deathKind, snapshot.runDeathsByKind]);
+  }, [snapshot.level, snapshot.levelCount, snapshot.cleared, snapshot.deaths, snapshot.checkpoint, snapshot.time, snapshot.runDeaths, snapshot.newRecord, snapshot.deathKind, snapshot.deathRepeat, snapshot.runDeathsByKind]);
 
   // 탭 전환으로 자동 정지될 때도 캔버스 오버레이만으로는 스크린 리더가 알 수 없다.
   useEffect(() => {

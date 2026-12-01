@@ -63,6 +63,8 @@ export interface TrapEvent { readonly kind: TrapEventKind; readonly rect: Rect }
 export interface GameSnapshot {
   x: number; y: number; grounded: boolean; deaths: number; cleared: boolean; checkpoint: boolean; time: number; runDeaths: number;
   deathKind: DeathCauseKind | null; runDeathsByKind: Partial<Record<DeathStatKind, number>>;
+  // deathRepeat: 가장 최근 사망 자리(이번 런 사망 표식)에서 이번 런에 죽은 횟수 — 반복 사망 문구용(원인 없는 사망·재시작 뒤엔 0).
+  deathRepeat: number;
 }
 // 낙하 발판/숨겨진 블록처럼 접촉 후 유예 시간이 지나면 솔리드 속성을 잃는 함정의 공통 상태.
 export interface CollapsingSolidState { readonly rect: Rect; solid: boolean; timer: number | null }
@@ -474,8 +476,10 @@ export class World implements LifeState {
   // 낙사형 함정(1·2번)이 마지막으로 발동한 영역과 시각(clock). 3초 안에 낙사하면 이것을 원인으로 표시한다.
   private lastFallTrap: { cause: DeathCause; at: number } | null = null;
   // 놀리는 사망 메시지: 원인이 있는 사망 직후 2초(고정 스텝에서만 감소). lastDeathKind는 스냅샷용으로 다음 사망까지 남긴다.
-  taunt: { readonly kind: TauntKind; remaining: number } | null = null;
+  // repeat: 그 자리에서 이번 런에 죽은 횟수(반복 사망 문구 — rendering/taunts.ts의 repeatLine). 죽지 않는 문구(스프링·보석)는 1.
+  taunt: { readonly kind: TauntKind; remaining: number; readonly repeat: number } | null = null;
   private lastDeathKind: DeathCauseKind | null = null;
+  private lastDeathRepeat = 0;
   // 런 시간과 달리 클리어 뒤에도 흐르는 시뮬레이션 시계 — 낙사 원인의 3초 판정에만 쓴다.
   private clock = 0;
   // 기록용 "런": 수동 재시작(R)으로만 새로 시작한다. 사망은 체크포인트에서 이어 가므로 런을 끊지 않는다.
@@ -536,13 +540,16 @@ export class World implements LifeState {
   // cause: 이 사망의 원인(영역과 종류, 없으면 표시하지 않음). 수동 재시작(R)은 원인 없이 부른다.
   reset(countDeath = false, cause: DeathCause | null = null): void {
     this.lastDeath = null;
+    let repeat = 1; // 클리어한 뒤의 사망은 표식을 남기지 않아 1
     if (countDeath) {
       this.deaths++; this.events.push('death');
       if (!this.runComplete) {
         this.runDeaths++;
         const kind = cause?.kind ?? 'fall';
         this.runDeathsByKind[kind] = (this.runDeathsByKind[kind] ?? 0) + 1;
-        this.lastDeath = { ...this.addDeathMark(), kind };
+        const mark = this.addDeathMark();
+        repeat = mark.count;
+        this.lastDeath = { x: mark.x, y: mark.y, kind };
       }
     } else {
       this.activeCheckpoint = null; // 수동 재시작(R)은 체크포인트 진행도도 초기화한다
@@ -550,8 +557,9 @@ export class World implements LifeState {
       this.deathMarks = [];
     }
     this.deathCause = cause ? { rect: cause.rect, kind: cause.kind, remaining: DEATH_CAUSE_DURATION } : null; // 이전 표시는 항상 새 사망(또는 R)으로 대체된다
-    this.taunt = cause ? { kind: cause.kind, remaining: TAUNT_DURATION } : null;
+    this.taunt = cause ? { kind: cause.kind, remaining: TAUNT_DURATION, repeat } : null;
     this.lastDeathKind = countDeath ? cause?.kind ?? null : null;
+    this.lastDeathRepeat = countDeath && cause ? repeat : 0;
     this.lastFallTrap = null;
     const spawn = countDeath && this.activeCheckpoint ? this.activeCheckpoint : this.level.spawn;
     this.player = createPlayer(spawn.x, spawn.y);
@@ -569,12 +577,14 @@ export class World implements LifeState {
     this.lastGround = null;
   }
   // 사망한 자리(발밑 가운데)를 표식으로 남긴다. 구덩이에 빠졌으면 떨어진 x에, 마지막으로 서 있던 바닥 높이로 둔다.
-  private addDeathMark(): { x: number; y: number } {
+  // 그 표식의 횟수(이번 런에 그 자리에서 죽은 횟수)도 돌려준다.
+  private addDeathMark(): { x: number; y: number; count: number } {
     const p = this.player;
     const x = p.x + p.width / 2;
     const y = p.y > this.level.height ? this.lastFootY : p.y + p.height;
     addDeathMarkAt(this.deathMarks, x, y);
-    return { x, y };
+    const mark = this.deathMarks.find((m) => Math.abs(m.x - x) <= DEATH_MARK_MERGE && Math.abs(m.y - y) <= DEATH_MARK_MERGE);
+    return { x, y, count: mark?.count ?? 1 };
   }
   // 고정 스텝 하나. 단계의 순서가 동작의 일부다(각 단계 주석 참고) — 단계를 옮기거나 합치면 테스트·해법 여유가 바뀔 수 있다.
   update(dt: number, input: InputState): void {
@@ -774,7 +784,7 @@ export class World implements LifeState {
         spring.bounced = true;
         this.trapEvent('spring', spring.config.tile);
         this.launch(spring.config.vx, spring.config.vy);
-        this.taunt = { kind: 'springFloor', remaining: TAUNT_DURATION };
+        this.taunt = { kind: 'springFloor', remaining: TAUNT_DURATION, repeat: 1 };
       }
     }
     // 지형지물 트램펄린: 이동을 마치고 타일 위에 서게 된 스텝(걸어 올라섬·착지)에 위로 튕긴다. 스프링(#17)과 달리 강제 비행이 아니라
@@ -833,7 +843,7 @@ export class World implements LifeState {
       if (g.taken || !overlaps(p, gemRect(g.config))) continue;
       g.taken = true;
       this.trapEvent('gem', gemRect(g.config));
-      this.taunt = { kind: 'baitGemPickup', remaining: TAUNT_DURATION };
+      this.taunt = { kind: 'baitGemPickup', remaining: TAUNT_DURATION, repeat: 1 };
       this.lastFallTrap = { cause: { rect: gemRect(g.config), kind: 'baitGem' }, at: this.clock };
     }
   }
@@ -1181,6 +1191,7 @@ export class World implements LifeState {
       time: this.fakeClear ? this.fakeClear.time : this.displayTime(),
       runDeaths: this.runDeaths,
       deathKind: this.lastDeathKind,
+      deathRepeat: this.lastDeathRepeat,
       runDeathsByKind: { ...this.runDeathsByKind },
     };
   }

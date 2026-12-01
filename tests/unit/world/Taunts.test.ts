@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World, type DeathCauseKind } from '../../../src/game/world/World';
 import { LEVEL_1, LEVEL_2 } from '../../../src/game/world/level';
-import { DEATH_NAMES, rankDeaths, TAUNTS } from '../../../src/game/rendering/taunts';
+import { DEATH_NAMES, rankDeaths, repeatLine, TAUNTS } from '../../../src/game/rendering/taunts';
 import { dt, idle, right, standAt, testLevel } from './fixtures';
 
 // 놀리는 사망 메시지(docs/game-design.md): 원인 종류가 사망마다 정확히 붙고, 2초 동안만 띄운다.
@@ -69,11 +69,45 @@ describe('death cause kinds and taunts', () => {
     expect(TAUNTS[world.taunt!.kind]).toBe(TAUNTS[kind]);
   });
 
+  // 반복 사망 문구(docs/game-design.md "놀리는 사망 메시지"): 같은 자리(이번 런 사망 표식)에서 죽은 횟수로 단계가 바뀐다.
+  it('steps the repeat line up with the deaths at one spot', () => {
+    expect([1, 2, 3, 4, 5, 9, 10, 25].map(repeatLine)).toEqual([
+      null, '또?', '여기서 벌써 3번째', '여기서 벌써 4번째', '5번째… 연습 중이야?', '9번째… 연습 중이야?', '10번째! 여기 집 지었어?', '25번째! 여기 집 지었어?',
+    ]);
+  });
+
+  it('counts deaths at the same spot this run for the repeat line, starting over at another spot and on restart', () => {
+    const world = new World(testLevel({ solids: [ground], popUpSpikes: [{ spikes: { x: 400, y: 476, width: 40, height: 24 }, trigger: { x: 340, y: 400, width: 60, height: 100 } }, { spikes: { x: 900, y: 476, width: 40, height: 24 }, trigger: { x: 840, y: 400, width: 60, height: 100 } }] }));
+    const dieAt = (x: number): void => { standAt(world, x); dieUntil(world); };
+    dieAt(390);
+    expect(world.taunt?.repeat).toBe(1);
+    expect(world.snapshot().deathRepeat).toBe(1);
+    dieAt(390);
+    expect(world.taunt?.repeat).toBe(2);
+    dieAt(390);
+    expect(world.snapshot().deathRepeat).toBe(3);
+    dieAt(890); // 다른 자리
+    expect(world.taunt?.repeat).toBe(1);
+    world.update(dt, { ...idle, restartPressed: true });
+    expect(world.snapshot().deathRepeat).toBe(0);
+    dieAt(390); // 새 런 — 처음부터 센다
+    expect(world.taunt?.repeat).toBe(1);
+  });
+
+  it('does not count deaths after the real clear toward the repeat line (no run marks then)', () => {
+    const world = new World(testLevel({ solids: [ground], goal: { x: 100, y: 440, width: 40, height: 60 }, popUpSpikes: [{ spikes: { x: 400, y: 476, width: 40, height: 24 }, trigger: { x: 340, y: 400, width: 60, height: 100 } }] }));
+    standAt(world, 100);
+    world.update(dt, idle);
+    expect(world.cleared).toBe(true);
+    for (let i = 0; i < 2; i++) { standAt(world, 390); dieUntil(world); expect(world.taunt?.repeat).toBe(1); }
+  });
+
   it('does not taunt a plain pit fall with no trap involved', () => {
     const world = new World(LEVEL_2);
     world.player.x = 420; world.player.y = 480; // 레벨 2 구덩이 앞쪽 빈 공간
     dieUntil(world);
     expect(world.snapshot().deathKind).toBeNull();
+    expect(world.snapshot().deathRepeat).toBe(0); // 원인 없는 낙사에는 반복 문구도 없다
     expect(world.taunt).toBeNull();
   });
 

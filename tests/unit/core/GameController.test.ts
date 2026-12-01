@@ -125,7 +125,7 @@ describe('GameController best record', () => {
     expect(shake).toHaveBeenCalledTimes(1);
     vi.spyOn(World.prototype, 'drainEvents').mockReturnValueOnce(['death']);
     vi.spyOn(World.prototype, 'snapshot').mockReturnValue({
-      x: 0, y: 0, grounded: true, deaths: 1, cleared: false, checkpoint: false, time: 0, runDeaths: 1, deathKind: 'boulder', runDeathsByKind: { boulder: 1 },
+      x: 0, y: 0, grounded: true, deaths: 1, cleared: false, checkpoint: false, time: 0, runDeaths: 1, deathKind: 'boulder', deathRepeat: 0, runDeathsByKind: { boulder: 1 },
     });
     fire(3100 / 60); // 경계에 딱 맞춘 프레임은 누적 오차로 스텝을 건너뛸 수 있어 조금 더 넘긴다
     expect(shake).toHaveBeenCalledTimes(2);
@@ -136,7 +136,7 @@ describe('GameController best record', () => {
     localStorage.setItem('trap-runner:best:v2:1', JSON.stringify({ time: 0, deaths: 0 }));
     vi.spyOn(World.prototype, 'drainEvents').mockReturnValueOnce(['clear']);
     vi.spyOn(World.prototype, 'snapshot').mockReturnValue({
-      x: 0, y: 0, grounded: true, deaths: 4, cleared: true, checkpoint: false, time: 30, runDeaths: 4, deathKind: null, runDeathsByKind: {},
+      x: 0, y: 0, grounded: true, deaths: 4, cleared: true, checkpoint: false, time: 30, runDeaths: 4, deathKind: null, deathRepeat: 0, runDeathsByKind: {},
     });
     const { controller, snapshots, fire } = startWithManualFrames();
     fire(0);
@@ -156,7 +156,7 @@ describe('GameController best record', () => {
     const fire = (now: number): void => { const pending = [...frames.values()]; frames.clear(); for (const cb of pending) cb(now); };
     let run = { time: 10, runDeaths: 0 };
     vi.spyOn(World.prototype, 'snapshot').mockImplementation(() => ({
-      x: 0, y: 0, grounded: true, deaths: run.runDeaths, cleared: true, checkpoint: false, deathKind: null, runDeathsByKind: {}, ...run,
+      x: 0, y: 0, grounded: true, deaths: run.runDeaths, cleared: true, checkpoint: false, deathKind: null, deathRepeat: 0, runDeathsByKind: {}, ...run,
     }));
     const drain = vi.spyOn(World.prototype, 'drainEvents');
     const snapshotsB: HudSnapshot[] = [];
@@ -214,7 +214,7 @@ describe('GameController debug HUD', () => {
     // 시간은 그대로 두고 좌표만 매 스텝 바뀌는 "달리는 중"을 흉내 낸다.
     let x = 0;
     vi.spyOn(World.prototype, 'snapshot').mockImplementation(() => ({
-      x: x++, y: 468, grounded: true, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, runDeathsByKind: {},
+      x: x++, y: 468, grounded: true, deaths: 0, cleared: false, checkpoint: false, time: 0, runDeaths: 0, deathKind: null, deathRepeat: 0, runDeathsByKind: {},
     }));
     const snapshots: HudSnapshot[] = [];
     const controller = new GameController(document.createElement('canvas'), (s) => snapshots.push(s), (e) => { throw e; });

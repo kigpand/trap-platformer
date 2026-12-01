@@ -4,7 +4,7 @@ import { ARROW_FILL, ARROW_WARNING_FILL, BOULDER_FILL, CanvasRenderer, CRACK_FIL
 import { GROUND_FILL } from '../../../src/game/rendering/terrain';
 import { World } from '../../../src/game/world/World';
 import { LEVEL_1, type Level } from '../../../src/game/world/level';
-import { TAUNTS } from '../../../src/game/rendering/taunts';
+import { repeatLine, TAUNTS } from '../../../src/game/rendering/taunts';
 import { cameraX, VIEW_WIDTH } from '../../../src/game/world/viewport';
 import { testLevel } from '../world/fixtures';
 import { recorder, type Fill } from './recorder';
@@ -165,6 +165,16 @@ describe('CanvasRenderer taunting death message', () => {
     expect(render(world).texts).toContain(TAUNTS.hazard);
     world.taunt = null;
     expect(render(world).texts).not.toContain(TAUNTS.hazard);
+  });
+
+  it('adds the repeat line under the taunt only from the second death at the same spot', () => {
+    const world = new World(LEVEL_1);
+    world.taunt = { kind: 'hazard', remaining: 1, repeat: 1 };
+    expect(render(world).texts).toEqual(expect.not.arrayContaining(['또?']));
+    world.taunt = { kind: 'hazard', remaining: 1, repeat: 2 };
+    expect(render(world).texts).toEqual(expect.arrayContaining([TAUNTS.hazard, '또?']));
+    world.taunt = { kind: 'hazard', remaining: 1, repeat: 12 };
+    expect(render(world).texts).toContain(repeatLine(12));
   });
 });
 

@@ -11,7 +11,7 @@ import { drawBackground } from './background';
 import { drawBlock, drawConveyor, drawGround, drawMud, drawPipe, drawPlatform, drawTrampoline, drawWind, GROUND_FILL } from './terrain';
 import { drawFlag, drawGoal, drawSign, drawSpikes } from './props';
 export { GOAL_FILL, SPIKE_FILL } from './props';
-import { TAUNTS } from './taunts';
+import { repeatLine, TAUNTS } from './taunts';
 
 export const VIEW_HEIGHT = 540;
 const WALK_CYCLE_MS = 160; // 걷기 2프레임 전환 주기 — 렌더링 전용 타이밍(시뮬레이션 상태 아님)
@@ -52,6 +52,7 @@ const HAZARD_REVEAL_TOP = '#fca5a5';
 export const DEATH_CAUSE_OVERLAY = 'rgba(185,28,28,0.45)';
 export const VANISH_WARNING_FILL = '#c2622f'; // 다음에 무너질 칸(낙하 발판 경고색과 같은 주황)
 export const TAUNT_COLOR = '#fca5a5';
+export const REPEAT_COLOR = '#fde68a'; // 반복 사망 문구(놀리는 문구 아래 줄)
 export const SKY_WARNING_FILL = '#facc15'; // 하늘에서 쏟아지는 적의 낙하 경고(갑자기 출현하는 적 경고와 같은 노랑)
 const CHECKPOINT_IDLE = '#64748b';
 export const SPRING_FILL = '#94a3b8'; // 한 번 튕긴 뒤의 눌린 스프링(#17)
@@ -517,10 +518,13 @@ export class CanvasRenderer {
       ctx.fillText(`FPS ${metrics.fps.toFixed(0)}   |   STEPS/FRAME ${metrics.steps}   |   VX ${vx}   |   VY ${vy}`, 20, VIEW_HEIGHT - 16);
     }
     // 놀리는 사망 메시지: 함정에 당한 직후 2초 동안 캔버스 위쪽 가운데에 띄운다.
+    // 같은 자리에서 또 죽었으면 아래에 반복 사망 문구를 한 줄 더한다(taunts.ts의 repeatLine).
     if (world.taunt) {
+      const again = repeatLine(world.taunt.repeat);
       ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(16,23,41,0.75)'; ctx.fillRect(VIEW_WIDTH / 2 - 200, 96, 400, 40);
+      ctx.fillStyle = 'rgba(16,23,41,0.75)'; ctx.fillRect(VIEW_WIDTH / 2 - 200, 96, 400, again ? 66 : 40);
       ctx.fillStyle = TAUNT_COLOR; ctx.fillText(TAUNTS[world.taunt.kind], VIEW_WIDTH / 2, 124);
+      if (again) { ctx.font = 'bold 16px system-ui'; ctx.fillStyle = REPEAT_COLOR; ctx.fillText(again, VIEW_WIDTH / 2, 150); }
       ctx.textAlign = 'left';
     }
     // 클리어·일시정지 화면은 캔버스가 아니라 위에 겹친 React 창(App.tsx)이 그린다(2026-11-24 — 게임 UI 개편).
