@@ -64,6 +64,15 @@ describe('#34 shutter door', () => {
     expect(world.deaths).toBe(0);
   });
 
+  it('lets a player who keeps pushing against the shut door slip under as it rises, without dying', () => {
+    const world = new World(L);
+    standAt(world, 555);
+    runUntil(world, idle, 30, () => world.shutterDoors[0].phase === 'closed');
+    runUntil(world, right, 200, () => world.player.x > 700 || world.deaths > 0);
+    expect(world.deaths).toBe(0);
+    expect(world.player.x).toBeGreaterThan(700);
+  });
+
   it('hangs open again after a death', () => {
     const world = new World(L);
     standAt(world, 400);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, levelHash, loadDeathLog, MAX_LOGGED_MARKS, parseDeathLog, recordDeath } from '../../../src/game/core/deathLogStore';
+import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, levelHash, textHash, loadDeathLog, MAX_LOGGED_MARKS, parseDeathLog, recordDeath } from '../../../src/game/core/deathLogStore';
 import { LEVELS } from '../../../src/game/world/level';
 import { testLevel } from '../world/fixtures';
 
@@ -75,5 +75,16 @@ describe('death log store', () => {
     const log = recordDeath(level, 0, { kinds: { fall: 1 }, marks: [] }, { x: 300, y: 500, kind: 'fall' });
     expect(log.kinds.fall).toBe(2);
     expect(() => clearDeathLogs()).not.toThrow();
+  });
+
+  it('keeps the hash of a level whose layout did not change when a new trap field is added empty, but not of a level that uses it', () => {
+    // 새 함정 필드를 더하기 전의 레벨 JSON = 그 필드가 없는 JSON. 같은 배치면 저장한 기록을 그대로 읽어야 한다(Codex 리뷰).
+    const legacyHash = (level: (typeof LEVELS)[number]): string => textHash(JSON.stringify(Object.fromEntries(Object.entries(level).filter(([k]) => k !== 'shutterDoors'))));
+    let withDoor = 0;
+    for (const [i, level] of LEVELS.entries()) {
+      if (level.shutterDoors.length > 0) { withDoor++; expect(levelHash(level), `level ${i + 1}`).not.toBe(legacyHash(level)); continue; }
+      expect(levelHash(level), `level ${i + 1}`).toBe(legacyHash(level));
+    }
+    expect(withDoor).toBe(1);
   });
 });
