@@ -15,7 +15,7 @@ vi.mock('../../src/components/GameCanvas', () => ({
 const { default: App } = await import('../../src/App');
 
 const base: HudSnapshot = {
-  debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 5, runDeaths: 0, deathKind: null, runDeathsByKind: {},
+  debugPlayer: null, debugDeaths: null, ghostEnabled: false, ghostAvailable: false, deaths: 0, cleared: false, checkpoint: false, time: 5, runDeaths: 0, deathKind: null, deathRepeat: 0, runDeathsByKind: {},
   paused: false, muted: false, volume: 0.8, level: 1, levelCount: 3, best: null, bests: [null, null, null], newRecord: false, levelDeaths: [null, null, null], split: null, splitSummary: null, splitTable: null,
 };
 
@@ -295,6 +295,22 @@ describe('App debug HUD', () => {
     expect(table()?.querySelector('tfoot')?.textContent).toBe('구간 최고 합17.4s');
     await act(async () => { push({ ...base, paused: true, splitTable: { rows: [{ segment: 1, run: 4.2, best: null }], sumOfBest: null } }); });
     expect(table()?.querySelector('tfoot')).toBeNull();
+    await act(async () => { root.unmount(); });
+  });
+
+  it('adds the repeat line to the death announcement when the player dies again at the same spot', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => { root.render(createElement(App)); });
+    const status = () => container.querySelector('[role="status"]')?.textContent ?? '';
+    await act(async () => { push({ ...base, deaths: 1, runDeaths: 1, deathKind: 'hazard', deathRepeat: 1 }); });
+    expect(status()).not.toContain('또?');
+    await act(async () => { push({ ...base, deaths: 2, runDeaths: 2, deathKind: 'hazard', deathRepeat: 2 }); });
+    expect(status()).toContain('그 바닥을 믿었어? 또?');
+    await act(async () => { push({ ...base, deaths: 3, runDeaths: 3, deathKind: null, deathRepeat: 0 }); });
+    expect(status()).toBe('사망 3번째 — 처음부터 다시 시작합니다.'); // 원인 없는 사망에는 반복 문구도 없다
     await act(async () => { root.unmount(); });
   });
 });

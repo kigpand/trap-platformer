@@ -37,6 +37,16 @@ export const TAUNTS: Readonly<Record<TauntKind, string>> = {
   springFloor: '다시 처음부터~',
 };
 
+// 반복 사망 문구(2026-12-01 프로젝트 오너 결정): 같은 자리(이번 런 사망 표식 — 16px 안)에서 또 죽으면 놀리는 문구 아래에 한 줄을 더한다.
+// 횟수가 늘수록 단계가 바뀐다. 한 번째는 없음(null).
+export function repeatLine(count: number): string | null {
+  if (count < 2) return null;
+  if (count === 2) return '또?';
+  if (count < 5) return `여기서 벌써 ${count}번째`;
+  if (count < 10) return `${count}번째… 연습 중이야?`;
+  return `${count}번째! 여기 집 지었어?`;
+}
+
 // 당한 함정 통계(클리어 화면·스크린 리더)에 쓰는 이름. 함정 이름은 docs/traps-spec.md의 번호별 제목을 따른다.
 export const DEATH_NAMES: Readonly<Record<DeathStatKind, string>> = {
   hiddenBlock: '숨겨진 블록',
