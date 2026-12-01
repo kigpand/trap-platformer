@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const script = resolve('scripts/codex-review.sh');
 const dirs: string[] = [];
 
-function setup(fakeCodex: string): { repo: string; run: () => { ok: boolean; out: string } } {
+function setup(fakeCodex: string, branch = 'feature/x'): { repo: string; run: () => { ok: boolean; out: string; code: number } } {
   const dir = mkdtempSync(join(tmpdir(), 'codex-review-'));
   dirs.push(dir);
   const bin = join(dir, 'bin');
@@ -17,13 +17,16 @@ function setup(fakeCodex: string): { repo: string; run: () => { ok: boolean; out
   mkdirSync(join(repo, '.codex', 'requests'), { recursive: true });
   writeFileSync(join(bin, 'codex'), `#!/bin/sh\n${fakeCodex}\n`);
   chmodSync(join(bin, 'codex'), 0o755);
-  execFileSync('git', ['init', '-q'], { cwd: repo });
+  execFileSync('git', ['init', '-q', '-b', branch], { cwd: repo });
   writeFileSync(join(repo, '.codex', 'requests', 'x.md'), '# 요청\n');
-  const run = (): { ok: boolean; out: string } => {
+  const run = (): { ok: boolean; out: string; code: number } => {
     try {
       const out = execFileSync(script, ['.codex/requests/x.md'], { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` }, stdio: 'pipe' });
-      return { ok: true, out: out.toString().trim() };
-    } catch { return { ok: false, out: '' }; }
+      return { ok: true, out: out.toString().trim(), code: 0 };
+    } catch (error) {
+      const status = typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number' ? error.status : -1;
+      return { ok: false, out: '', code: status };
+    }
   };
   return { repo, run };
 }
@@ -43,10 +46,37 @@ describe('codex review script', () => {
   it('writes the review to a new numbered file on a re-review, and fails on an empty review', () => {
     // 가짜 codex: -o 다음 인자에 리뷰를 쓴다.
     const { repo, run } = setup('while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then echo "## 리뷰" > "$2"; fi; shift; done');
-    expect(run()).toEqual({ ok: true, out: '.codex/reviews/x.md' });
-    expect(run()).toEqual({ ok: true, out: '.codex/reviews/x-2.md' });
+    expect(run()).toEqual({ ok: true, out: '.codex/reviews/x.md', code: 0 });
+    expect(run()).toEqual({ ok: true, out: '.codex/reviews/x-2.md', code: 0 });
     expect(readFileSync(join(repo, '.codex/reviews/x-2.md'), 'utf8')).toContain('리뷰');
     const empty = setup('while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then : > "$2"; fi; shift; done');
     expect(empty.run().ok).toBe(false);
+  });
+
+  // 가짜 codex 세 가지: -o 파일에 리뷰를 씀 / 결과 없이 실패 / 빈 결과.
+  const writes = 'while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then echo "## 리뷰" > "$2"; fi; shift; done';
+
+  it('allows at most two successful reviews per branch, counting only successes, across reruns', () => {
+    const { repo, run } = setup(`if [ -f "$FAIL_ONCE" ]; then rm "$FAIL_ONCE"; exit 1; fi; ${writes}`);
+    const failOnce = join(repo, 'fail-once');
+    process.env.FAIL_ONCE = failOnce;
+    try {
+      writeFileSync(failOnce, '');
+      expect(run().ok).toBe(false); // 결과 없이 실패 — 세지 않는다
+      expect(run()).toMatchObject({ ok: true, out: '.codex/reviews/x-2.md' }); // 재시도 성공(-2) — 1회
+      expect(run().ok).toBe(true); // 2회
+      expect(run()).toMatchObject({ ok: false, code: 3 }); // 세 번째는 거부
+      expect(readFileSync(join(repo, '.codex/reviews/ledger.tsv'), 'utf8').trim().split('\n')).toHaveLength(2);
+    } finally { delete process.env.FAIL_ONCE; }
+  });
+
+  it('does not count an empty review, and compares branch names literally', () => {
+    const empty = setup('while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then : > "$2"; fi; shift; done', 'feature/a.b');
+    expect(empty.run().ok).toBe(false);
+    expect(existsSync(join(empty.repo, '.codex/reviews/ledger.tsv'))).toBe(false);
+    const { repo, run } = setup(writes, 'feature/a.b');
+    mkdirSync(join(repo, '.codex/reviews'), { recursive: true });
+    writeFileSync(join(repo, '.codex/reviews/ledger.tsv'), 'feature/axb\tabc\t.codex/reviews/o.md\nfeature/axb\tdef\t.codex/reviews/p.md\n'); // 다른 브랜치가 2번
+    expect(run().ok).toBe(true); // feature/a.b는 0번이라 실행된다
   });
 });
