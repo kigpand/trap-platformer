@@ -690,7 +690,9 @@ export class World implements LifeState {
         this.trapEvent('slam', raisedBridgeRect(d.config));
       } else if (d.phase === 'up') {
         d.timer -= dt;
-        if (d.timer <= 1e-6) d.phase = 'done';
+        // 놓일 자리에 플레이어가 있으면(구덩이로 떨어지는 중) 비킬 때까지 기다린다 — 겹친 채 솔리드가 되면 충돌 처리가 플레이어를
+        // 다리 옆으로 밀어낸다(Codex 리뷰: 출발 쪽으로 61px 순간이동).
+        if (d.timer <= 1e-6 && !overlaps(p, d.config.bridge)) d.phase = 'done';
       }
     }
     // #32 가라앉는 파이프: 윗면에 선 스텝부터 유예를 세고, 지나면 땅 기둥과 함께 가라앉는다(가라앉는 동안에도 솔리드).

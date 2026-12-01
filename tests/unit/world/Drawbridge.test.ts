@@ -64,6 +64,27 @@ describe('#35 drawbridge', () => {
     expect(world.deaths).toBe(0);
   });
 
+  it('waits to lie down while a falling player is where the bridge would be, so nobody gets pushed out of the pit', () => {
+    // Codex 리뷰: 다리가 다시 놓이는 순간 구덩이 안에서 떨어지던 플레이어와 겹치면 충돌 처리가 플레이어를 출발 쪽으로 61px 밀어냈다.
+    const world = new World(L);
+    standAt(world, 160);
+    world.update(dt, idle); // 다리가 선다
+    runUntil(world, idle, Math.round(BRIDGE_UP_TIME * 60) - 3);
+    world.player.x = 330; world.player.y = 490; world.player.vy = 60; world.player.grounded = false; // 다리 자리를 지나 떨어지는 중
+    const xs: number[] = [];
+    for (let i = 0; i < 60 && world.deaths === 0; i++) { world.update(dt, right); if (world.deaths === 0) xs.push(world.player.x); } // 부활 위치는 빼고
+    for (let i = 1; i < xs.length; i++) expect(xs[i], `step ${i}`).toBeGreaterThanOrEqual(xs[i - 1]); // 뒤로 밀리지 않는다
+    expect(world.deaths).toBe(1); // 그대로 구덩이에 떨어진다
+  });
+
+  it('lies down once the pit under it is clear', () => {
+    const world = new World(L);
+    standAt(world, 160);
+    world.update(dt, idle);
+    runUntil(world, idle, Math.round(BRIDGE_UP_TIME * 60) + 1);
+    expect(world.drawbridges[0].phase).toBe('done');
+  });
+
   it('lies down again after a death', () => {
     const world = new World(L);
     standAt(world, 60);
