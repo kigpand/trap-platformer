@@ -70,7 +70,7 @@ describe('level placement rules (every level)', () => {
     for (const [i, level] of LEVELS.entries()) {
       for (const pit of level.fakePits) {
         const near = { x: pit.floor.x - 300, y: 0, width: pit.floor.width + 600, height: level.height };
-        const zones = [...level.heavyZones.map((h) => h.zone), ...level.trampolines, ...level.windZones.map((w) => w.zone)];
+        const zones = [...level.heavyZones.map((h) => h.zone), ...level.trampolines.map((t) => t.tile), ...level.windZones.map((w) => w.zone)];
         expect(zones.filter((z) => overlaps(near, z)), `level ${i + 1} fake pit at ${pit.floor.x}`).toEqual([]);
       }
     }
