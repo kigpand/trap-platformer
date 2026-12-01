@@ -125,6 +125,8 @@ describe('LEVEL_4 (hell)', () => {
     expect(naive(respawnAt(1), [...HIDDEN_BELT, ...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11000 }], 0)).toBe('boulder');
     expect(naive(respawnAt(1), [...HIDDEN_BELT, ...HEAVY_SPIKES, ...BOULDER_RUNUP, { run: 11620 }, { jump: true }, { run: 11790 }, { jump: true }, { run: 11850 }], 1, true)).toBe('countingPlatform');
     // 7. 틈을 걸어서 지나면 숨겨진 블록, 낙하 발판에서 머뭇거리면 발판째, 착지해 그대로 달리면 기습 적
+    // 6-7 사이: 체크포인트 3 뒤 구덩이를 보이는 대로 뛰어 넘으면 가짜 구덩이(#37) 위 숨은 가시
+    expect(naive(respawnAt(2), [{ run: 12596 }, { jump: true }], 1)).toBe('fakePit');
     expect(naive(respawnAt(2), [], 1)).toBe('hiddenBlock');
     expect(naive(respawnAt(2), HIDDEN_FALLING_AMBUSH.slice(0, 4), 0)).toBe('fallingPlatform');
     expect(naive(respawnAt(2), HIDDEN_FALLING_AMBUSH.slice(0, 5), 1)).toBe('ambush');
