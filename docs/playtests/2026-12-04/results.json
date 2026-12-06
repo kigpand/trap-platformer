@@ -1,0 +1,61 @@
+{
+  "results": [
+    {
+      "level": 1,
+      "simulationTime": 62.54999999999773,
+      "simulationDeaths": 0,
+      "simulationCleared": true,
+      "medals": {
+        "gold": 72,
+        "silver": 94
+      },
+      "hud": "LEVEL\n1 / 4\nFALLS\n0\nCHECKPOINT SAVED\nTIME\n62.5s\nBEST\n62.5s / 0 FALLS",
+      "dialog": [
+        "LEVEL 1NEW RECORD!금메달★ 노데스금 72초 · 은 94초시간62.5s떨어짐0최고62.5s / 0구간 최고 8개 갱신 · 구간 최고 합 62.6s이번 런에서 당한 함정한 번도 안 당했어요!다음 레벨 (N)"
+      ]
+    },
+    {
+      "level": 2,
+      "simulationTime": 111.21666666666164,
+      "simulationDeaths": 0,
+      "simulationCleared": true,
+      "medals": {
+        "gold": 128,
+        "silver": 167
+      },
+      "hud": "LEVEL\n2 / 4\nFALLS\n0\nCHECKPOINT SAVED\nTIME\n111.2s\nBEST\n111.2s / 0 FALLS",
+      "dialog": [
+        "LEVEL 2NEW RECORD!금메달★ 노데스금 128초 · 은 167초시간111.2s떨어짐0최고111.2s / 0구간 최고 16개 갱신 · 구간 최고 합 111.2s이번 런에서 당한 함정한 번도 안 당했어요!다음 레벨 (N)"
+      ]
+    },
+    {
+      "level": 3,
+      "simulationTime": 122.96666666666097,
+      "simulationDeaths": 0,
+      "simulationCleared": true,
+      "medals": {
+        "gold": 142,
+        "silver": 185
+      },
+      "hud": "LEVEL\n3 / 4\nFALLS\n0\nCHECKPOINT SAVED\nTIME\n122.9s\nBEST\n122.9s / 0 FALLS",
+      "dialog": [
+        "LEVEL 3NEW RECORD!금메달★ 노데스금 142초 · 은 185초시간122.9s떨어짐0최고122.9s / 0구간 최고 17개 갱신 · 구간 최고 합 123.0s이번 런에서 당한 함정한 번도 안 당했어요!다음 레벨 (N)"
+      ]
+    },
+    {
+      "level": 4,
+      "simulationTime": 128.06666666666072,
+      "simulationDeaths": 0,
+      "simulationCleared": true,
+      "medals": {
+        "gold": 148,
+        "silver": 192
+      },
+      "hud": "LEVEL\n4 / 4\nFALLS\n0\nCHECKPOINT SAVED\nTIME\n128.0s\nBEST\n128.0s / 0 FALLS",
+      "dialog": [
+        "ALL CLEAR모든 레벨 클리어!레벨 162.5s / 0 FALLS당한 함정 없음레벨 2111.2s / 0 FALLS당한 함정 없음레벨 3122.9s / 0 FALLS당한 함정 없음레벨 4128.0s / 0 FALLS당한 함정 없음이번 런에서 당한 함정한 번도 안 당했어요!레벨 1부터 다시 (N)"
+      ]
+    }
+  ],
+  "errors": []
+}
