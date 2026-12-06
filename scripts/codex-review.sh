@@ -14,6 +14,9 @@ cd "$root"
 command -v codex >/dev/null || { echo "codex CLI가 없습니다 (npm i -g @openai/codex)" >&2; exit 1; }
 
 MAX_REVIEWS=2
+# 모델을 고정한다 — 지정하지 않으면 그때의 Codex 기본 모델로 돌아, 같은 리뷰가 5시간 한도를 1~3%(gpt-6.2-sol)에서 6~8%(gpt-6-astra)까지
+# 다르게 썼다(2026-12-06 ~/.codex/sessions 측정). 이 모델이 없어지면 여기만 바꾼다.
+MODEL="gpt-6.2-sol"
 ledger=".codex/reviews/ledger.tsv"
 branch="$(git branch --show-current)"
 [ -n "$branch" ] || { echo "브랜치에 있지 않습니다(detached HEAD)" >&2; exit 1; }
@@ -33,7 +36,10 @@ out="$base.md"
 log="$base.log"
 
 prompt="AGENTS.md, .codex/review.md, $request 을 읽고 요청대로 리뷰해 주세요. 파일은 고치지 마세요. 최종 답에는 리뷰 결과만 쓰세요."
-codex exec --sandbox read-only --color never -C "$root" -o "$out" "$prompt" >"$log" 2>&1 || {
+# --ignore-user-config: 전역 ~/.codex/config.toml의 플러그인·MCP 도구(브라우저·computer-use 등)를 매 호출에 싣지 않는다(읽기 전용 리뷰에 불필요,
+# 로그인은 그대로). 저장소의 AGENTS.md는 그대로 읽는다. </dev/null: stdin이 열려 있으면 "Reading additional input from stdin..."에서
+# 멈췄다(2026-12-06 백그라운드 실행에서 21분 대기).
+codex exec --ignore-user-config -m "$MODEL" --sandbox read-only --color never -C "$root" -o "$out" "$prompt" </dev/null >"$log" 2>&1 || {
   echo "codex exec 실패 — $log 를 보세요" >&2
   exit 1
 }

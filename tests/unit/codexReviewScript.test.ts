@@ -79,4 +79,15 @@ describe('codex review script', () => {
     writeFileSync(join(repo, '.codex/reviews/ledger.tsv'), 'feature/axb\tabc\t.codex/reviews/o.md\nfeature/axb\tdef\t.codex/reviews/p.md\n'); // 다른 브랜치가 2번
     expect(run().ok).toBe(true); // feature/a.b는 0번이라 실행된다
   });
+
+  it('pins the review model, skips the user config, and closes stdin', () => {
+    // 가짜 codex: 받은 인자와 stdin 종류를 기록하고 리뷰를 쓴다. 시험 러너의 stdin은 소켓이라, /dev/null(문자 장치)로 바뀌었는지 본다.
+    const { repo, run } = setup(`echo "$@" > args.txt; if [ -c /dev/stdin ]; then echo devnull; else echo inherited; fi > stdin.txt; ${writes}`);
+    expect(run().ok).toBe(true);
+    const args = readFileSync(join(repo, 'args.txt'), 'utf8');
+    expect(args).toContain('-m gpt-6.2-sol');
+    expect(args).toContain('--ignore-user-config');
+    expect(args).toContain('--sandbox read-only');
+    expect(readFileSync(join(repo, 'stdin.txt'), 'utf8').trim()).toBe('devnull');
+  });
 });
