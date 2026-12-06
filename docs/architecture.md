@@ -34,6 +34,7 @@
 - `tests/unit/`: Vitest. 물리·충돌(`physics/`), 함정·적·레벨(`world/`), 그리기(`rendering/`), 입력·루프·생명주기(`core/`), 플레이어·적(`entities/`), 소리(`audio/`), HUD·화면(`App.test.ts`), 검색용 메타데이터(`seo.test.ts`).
 - 도우미: `tests/unit/world/fixtures.ts`의 `testLevel`(함정 하나만 둔 작은 레벨)·`standAt`, `solution.ts`의 `playSolution`(스폰·체크포인트에서 실제 입력으로 완주하는 해법 실행), `level1Solution.ts`~`level4Solution.ts`(레벨별 해법 입력 — 레벨 테스트와 `pnpm slack`이 함께 씀), `tolerance.ts`의 `jumpSlack`(해법 점프마다 일찍·늦게 허용 프레임), `tests/unit/rendering/recorder.ts`(fillRect를 1px 격자로 펼쳐 그린 결과 비교).
 - `tests/e2e/`: Playwright. 실제 브라우저에서 입력·일시정지·재시작·게임패드(흉내)와 가짜 클리어를 확인한다.
+- `tests/e2e/camouflage.spec.ts`: 작은 시험 레벨의 숨은 벨트·가짜 구덩이를 정상 지형과 비교하는 브라우저 렌더링 통합 검사. 전체 캔버스 픽셀·벨트 무늬 흐름·DPR별 해상도를 확인하며 실행법과 범위는 `tests/e2e/camouflage.md`에 적는다.
 
 ## 의존성 방향
 `React -> GameController -> World / Physics / Renderer` 구조이며, 물리 로직은 렌더링에 의존하지 않습니다. 월드와 물리 로직은 TypeScript만 사용합니다. `GameController`가 브라우저 의존 API를 조율합니다.
