@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Trap camouflage fixture</title>
+  <style>canvas { width: 960px; height: 540px; display: block; }</style>
+  <label>Animation time (ms) <input id="time" type="number" value="0" min="0"></label>
+  <button id="render">Render</button>
+  <output></output>
+  <h2>Plain floor</h2><canvas id="plain"></canvas>
+  <h2>Hidden conveyor</h2><canvas id="hidden"></canvas>
+  <h2>Visible conveyor (comparison control)</h2><canvas id="visible"></canvas>
+  <h2>Real pit</h2><canvas id="real"></canvas>
+  <h2>Fake pit</h2><canvas id="fake"></canvas>
+  <script type="module" src="./camouflage.ts"></script>
+</html>
