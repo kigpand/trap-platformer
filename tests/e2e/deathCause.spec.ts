@@ -27,6 +27,8 @@ for (const scale of [1, 2]) {
         await page.clock.pauseAt(1000);
         await page.goto(`/tests/e2e/fixtures/deathCause.html?kind=${scenario.kind}`);
         await expect(page.locator('output')).toHaveText('0:none');
+        await expect(page.locator('canvas')).toHaveAttribute('width', String(960 * scale));
+        await expect(page.locator('canvas')).toHaveAttribute('height', String(540 * scale));
         const before = await pixels(page, scenario);
         expect(before.border).not.toEqual(outline);
         await page.getByRole('button', { name: 'Trigger death', exact: true }).click();
