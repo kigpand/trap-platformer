@@ -16,7 +16,8 @@ command -v codex >/dev/null || { echo "codex CLI가 없습니다 (npm i -g @open
 MAX_REVIEWS=2
 # 모델을 고정한다 — 지정하지 않으면 그때의 Codex 기본 모델로 돌아, 같은 리뷰가 5시간 한도를 1~3%(gpt-6.2-sol)에서 6~8%(gpt-6-astra)까지
 # 다르게 썼다(2026-12-06 ~/.codex/sessions 측정). 이 모델이 없어지면 여기만 바꾼다.
-MODEL="gpt-6.2-sol"
+# 현재 계정에서 제공하는 Sol 모델을 사용한다(2026-12-07).
+MODEL="gpt-5.6-sol"
 ledger=".codex/reviews/ledger.tsv"
 branch="$(git branch --show-current)"
 [ -n "$branch" ] || { echo "브랜치에 있지 않습니다(detached HEAD)" >&2; exit 1; }
