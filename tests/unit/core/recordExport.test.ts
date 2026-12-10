@@ -56,6 +56,14 @@ describe('record export', () => {
     out = controller.exportRecords(at);
     expect(out.levels[0].deaths).toEqual({ total: 1, kinds: [{ kind: 'fallingPlatform', name: '낙하하는 발판', count: 1 }], marks: [{ x: 400, y: 500, count: 1 }] });
 
+    // 다른 탭이 저장소를 통째로 지움(storage 이벤트의 key가 null) → 지워진 사망 기록을 내보내지 않는다(Codex 리뷰 P2)
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    out = controller.exportRecords(at);
+    expect(out.levels.map((l) => [l.deaths.total, l.deaths.marks.length])).toEqual([[0, 0], [0, 0]]);
+
+    recordDeath(b, 1, EMPTY_DEATH_LOG, { x: 50, y: 500, kind: 'fall' });
+    window.dispatchEvent(new StorageEvent('storage', { key: deathLogKey(b, 1) }));
     controller.clearDeathLog();
     out = controller.exportRecords(at);
     expect(out.levels.map((l) => l.deaths.total)).toEqual([0, 0]);
