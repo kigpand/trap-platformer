@@ -5,6 +5,7 @@ import { MEDAL_NAMES, MedalBadge } from './components/Medal';
 import { MEDAL_TIMES, medalFor } from './game/world/medals';
 import { ClockIcon, FlagIcon, PauseIcon, PlayIcon, RestartIcon, SkullIcon, SoundIcon, TrophyIcon } from './components/Icons';
 import type { HudSnapshot } from './game/core/GameController';
+import { recordExportFileName, type RecordExport } from './game/core/recordExport';
 import { rankDeaths, repeatLine, TAUNTS } from './game/rendering/taunts';
 import './style.css';
 
@@ -31,6 +32,17 @@ function RunMedal({ levelIndex, time, deaths }: { levelIndex: number; time: numb
 
 // 체크포인트 구간 기록(docs/game-design.md "기록"): 구간 시간과 저장된 그 구간 최고와의 차이. 차이가 0이면 같은 기록(갱신 아님).
 const formatDelta = (delta: number): string => `${delta < 0 ? '−' : '+'}${Math.abs(delta).toFixed(1)}`;
+// 디버그 패널의 "기록 내보내기": 누적 사망 기록·구간 최고 JSON을 파일로 내려받는다(플레이테스트 기록표용 — recordExport.ts).
+function downloadRecords(records: RecordExport | null): void {
+  if (!records) return;
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify(records, null, 2)}\n`], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = recordExportFileName(new Date(records.exportedAt));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0); // 클릭이 내려받기를 시작한 뒤에 푼다
+}
+
 function SplitToast({ split }: { split: NonNullable<HudSnapshot['split']> }) {
   const faster = split.delta === null || split.delta < 0;
   return (
@@ -280,6 +292,7 @@ export default function App() {
               {rankDeaths(snapshot.debugDeaths.kinds).map((d) => <li key={d.kind}>{d.name} <b>×{d.count}</b></li>)}
             </ol>
           )}
+          <button type="button" onClick={() => downloadRecords(game.current?.exportRecords() ?? null)}>기록 내보내기 (JSON, 모든 레벨)</button>
           <button type="button" onClick={() => game.current?.clearDeathLog()}>누적 사망 기록 지우기 (모든 레벨)</button>
         </section>
       )}

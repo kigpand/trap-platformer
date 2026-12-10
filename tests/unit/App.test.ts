@@ -142,7 +142,7 @@ describe('App debug HUD', () => {
     await act(async () => { push({ ...base, level: 2, debugDeaths: { total: 7, kinds: { fall: 2, arrow: 5 } } }); });
     expect(panel()?.querySelector('h2')?.textContent).toBe('누적 사망 기록 — 레벨 2, 7회');
     expect([...(panel()?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual(['화살 발사대 ×5', '그냥 떨어짐 ×2']);
-    expect(panel()?.querySelector('button')?.textContent).toContain('누적 사망 기록 지우기');
+    expect([...(panel()?.querySelectorAll('button') ?? [])].map((button) => button.textContent)).toEqual(['기록 내보내기 (JSON, 모든 레벨)', '누적 사망 기록 지우기 (모든 레벨)']);
     await act(async () => { root.unmount(); });
   });
 

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { ghostKey } from '../../src/game/core/ghostStore';
 import { splitKey } from '../../src/game/core/splitStore';
@@ -582,4 +583,22 @@ test('the cumulative death log survives a reload, shows only with B, and clears 
   await page.reload();
   await showDebugHud(page);
   await expect(title).toHaveText('누적 사망 기록 — 레벨 1, 0회');
+});
+
+// 기록 내보내기(docs/game-design.md "기록"): B를 켠 디버그 패널의 버튼이 저장된 누적 사망 기록·구간 최고를 JSON 파일로 내려받는다.
+test('debug panel exports stored death and split records as a JSON download', async ({ page }) => {
+  const splits = Array.from({ length: LEVELS[0].checkpoints.length + 1 }, (_, k) => k + 1.5);
+  await page.addInitScript(([key, value]) => { localStorage.setItem(key, value); }, [splitKey(LEVELS[0], 0), JSON.stringify(splits)]);
+  await page.goto('/');
+  await showDebugHud(page);
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: '기록 내보내기 (JSON, 모든 레벨)' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^trap-runner-records-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await download.path();
+  const records: unknown = JSON.parse(await readFile(path, 'utf8'));
+  expect(records).toMatchObject({ format: 'trap-runner-records', version: 1 });
+  expect(records).toHaveProperty('levels.length', LEVELS.length);
+  expect(records).toHaveProperty('levels.0.splits', { segments: splits, sumOfBest: splits.reduce((a, t) => a + t, 0) });
+  expect(records).toHaveProperty('levels.0.deaths.total', 0);
 });

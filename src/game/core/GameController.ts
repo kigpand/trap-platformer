@@ -8,6 +8,7 @@ import { isInView, isWithinHearing } from '../world/viewport';
 import { encodePose, ghostKey, ghostPoseAt, loadGhost, loadGhostEnabled, MAX_GHOST_FRAMES, pruneStaleGhosts, saveGhostEnabled, saveGhostIfFaster, type Ghost } from './ghostStore';
 import { loadSplits, mergeSplits, roundSplit, saveSplits, segmentCount, segmentTimes, splitKey, sumOfBest, type Splits } from './splitStore';
 import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, loadDeathLog, recordDeath, type DeathLog } from './deathLogStore';
+import { buildRecordExport, type RecordExport } from './recordExport';
 // 클리어 시간과 최소 사망 수는 서로 다른 런에서 나올 수 있어 따로 갱신한다.
 export interface BestRecord { time: number; deaths: number }
 // HUD에 보여줄 상태: 월드 스냅샷 + 컨트롤러가 가진 정지·음소거·레벨·최고 기록 상태.
@@ -215,6 +216,15 @@ export class GameController {
   // 다른 탭이 최고 기록을 저장하면 이 탭의 BEST 표시·완료 화면에도 바로 합친다(storage 이벤트는 다른 탭에서 바뀔 때만 온다).
   // 클리어할 때처럼 시간과 사망 수를 따로 합쳐, 이 탭이 가진 더 좋은 값은 그대로 남는다. 깨진 값이나 다른 키는 무시한다.
   private onStorage = (event: StorageEvent): void => {
+    // 다른 탭이 저장소를 통째로 지우면(localStorage.clear — key가 null) 누적 사망 기록·고스트도 키별 지우기처럼 저장소를 따라 비운다
+    // (디버그 패널·기록 내보내기·고스트에 지워진 기록이 남지 않게 — Codex 리뷰). 최고 기록·구간 최고는 키별 이벤트처럼 이 탭의 값을 남긴다.
+    if (event.key === null) {
+      this.deathLogs = this.levels.map((level, j) => loadDeathLog(level, j));
+      this.ghosts = this.levels.map((level, j) => loadGhost(level, j));
+      this.syncDeathLog();
+      this.publishSnapshot();
+      return;
+    }
     // 다른 탭이 누적 사망 기록을 바꾸면(사망·지우기) 다시 읽는다 — 이 탭도 사망할 때마다 저장소를 다시 읽어 더하므로 덮어쓰지 않는다.
     const g = this.levels.findIndex((level, j) => ghostKey(level, j) === event.key);
     if (g >= 0) { this.ghosts[g] = loadGhost(this.levels[g], g); this.publishSnapshot(); return; }
@@ -252,6 +262,8 @@ export class GameController {
     this.syncDeathLog();
     this.publishSnapshot();
   }
+  // 디버그 HUD의 "기록 내보내기": 모든 레벨의 누적 사망 기록과 구간 최고(이 탭이 가진 것 — 다른 탭의 변경은 storage 이벤트로 이미 합침).
+  exportRecords(at: Date = new Date()): RecordExport { return buildRecordExport(this.levels, this.deathLogs, this.splitBests, at); }
   // 일시정지 창의 "고스트 켜기/끄기". 설정은 브라우저에 저장한다.
   toggleGhost(): void { this.ghostEnabled = !this.ghostEnabled; saveGhostEnabled(this.ghostEnabled); this.publishSnapshot(); }
   private startRun(): void {
