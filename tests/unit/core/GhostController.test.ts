@@ -49,6 +49,17 @@ describe('GameController ghost', () => {
     controller.dispose();
   });
 
+  // 다른 탭이 저장소를 통째로 지우면(key가 null) 고스트 키만 지웠을 때처럼 이 탭의 고스트도 비운다(Codex 리뷰 2차).
+  it('drops the ghost when another tab clears the whole storage', () => {
+    const { controller, runToGoal, last } = start();
+    runToGoal();
+    expect(last().ghostAvailable).toBe(true);
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    expect(last().ghostAvailable).toBe(false);
+    controller.dispose();
+  });
+
   it('shows nothing while the ghost is off (the default), and replays the saved run in step with the run time once on', () => {
     const { controller, step, runToGoal, ghost, last } = start();
     runToGoal();

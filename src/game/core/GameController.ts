@@ -216,10 +216,11 @@ export class GameController {
   // 다른 탭이 최고 기록을 저장하면 이 탭의 BEST 표시·완료 화면에도 바로 합친다(storage 이벤트는 다른 탭에서 바뀔 때만 온다).
   // 클리어할 때처럼 시간과 사망 수를 따로 합쳐, 이 탭이 가진 더 좋은 값은 그대로 남는다. 깨진 값이나 다른 키는 무시한다.
   private onStorage = (event: StorageEvent): void => {
-    // 다른 탭이 저장소를 통째로 지우면(localStorage.clear — key가 null) 누적 사망 기록도 키별 지우기처럼 저장소를 따라 비운다
-    // (디버그 패널·기록 내보내기에 지워진 기록이 남지 않게 — Codex 리뷰). 최고 기록·구간 최고는 키별 이벤트처럼 이 탭의 값을 남긴다.
+    // 다른 탭이 저장소를 통째로 지우면(localStorage.clear — key가 null) 누적 사망 기록·고스트도 키별 지우기처럼 저장소를 따라 비운다
+    // (디버그 패널·기록 내보내기·고스트에 지워진 기록이 남지 않게 — Codex 리뷰). 최고 기록·구간 최고는 키별 이벤트처럼 이 탭의 값을 남긴다.
     if (event.key === null) {
       this.deathLogs = this.levels.map((level, j) => loadDeathLog(level, j));
+      this.ghosts = this.levels.map((level, j) => loadGhost(level, j));
       this.syncDeathLog();
       this.publishSnapshot();
       return;
