@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { GameController, type HudSnapshot } from '../game/core/GameController';
 import type { TouchAction } from '../game/core/InputManager';
-export interface GameHandle { restart(): void; nextLevel(): void; clearDeathLog(): void; toggleGhost(): void; togglePause(): void; toggleMute(): void; setVolume(volume: number): void; setTouch(action: TouchAction, pressed: boolean): void }
+import type { RecordExport } from '../game/core/recordExport';
+export interface GameHandle { restart(): void; nextLevel(): void; clearDeathLog(): void; exportRecords(): RecordExport | null; toggleGhost(): void; togglePause(): void; toggleMute(): void; setVolume(volume: number): void; setTouch(action: TouchAction, pressed: boolean): void }
 export const GameCanvas = forwardRef<GameHandle, { onSnapshot: (s: HudSnapshot) => void }>(
   function GameCanvas({ onSnapshot }, ref) {
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -21,6 +22,7 @@ export const GameCanvas = forwardRef<GameHandle, { onSnapshot: (s: HudSnapshot) 
       restart: () => controller.current?.restart(),
       nextLevel: () => controller.current?.nextLevel(),
       clearDeathLog: () => controller.current?.clearDeathLog(),
+      exportRecords: () => controller.current?.exportRecords() ?? null,
       toggleGhost: () => controller.current?.toggleGhost(),
       togglePause: () => controller.current?.togglePause(),
       toggleMute: () => controller.current?.toggleMute(),

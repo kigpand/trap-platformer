@@ -8,6 +8,7 @@ import { isInView, isWithinHearing } from '../world/viewport';
 import { encodePose, ghostKey, ghostPoseAt, loadGhost, loadGhostEnabled, MAX_GHOST_FRAMES, pruneStaleGhosts, saveGhostEnabled, saveGhostIfFaster, type Ghost } from './ghostStore';
 import { loadSplits, mergeSplits, roundSplit, saveSplits, segmentCount, segmentTimes, splitKey, sumOfBest, type Splits } from './splitStore';
 import { clearDeathLogs, deathLogKey, EMPTY_DEATH_LOG, loadDeathLog, recordDeath, type DeathLog } from './deathLogStore';
+import { buildRecordExport, type RecordExport } from './recordExport';
 // 클리어 시간과 최소 사망 수는 서로 다른 런에서 나올 수 있어 따로 갱신한다.
 export interface BestRecord { time: number; deaths: number }
 // HUD에 보여줄 상태: 월드 스냅샷 + 컨트롤러가 가진 정지·음소거·레벨·최고 기록 상태.
@@ -252,6 +253,8 @@ export class GameController {
     this.syncDeathLog();
     this.publishSnapshot();
   }
+  // 디버그 HUD의 "기록 내보내기": 모든 레벨의 누적 사망 기록과 구간 최고(이 탭이 가진 것 — 다른 탭의 변경은 storage 이벤트로 이미 합침).
+  exportRecords(at: Date = new Date()): RecordExport { return buildRecordExport(this.levels, this.deathLogs, this.splitBests, at); }
   // 일시정지 창의 "고스트 켜기/끄기". 설정은 브라우저에 저장한다.
   toggleGhost(): void { this.ghostEnabled = !this.ghostEnabled; saveGhostEnabled(this.ghostEnabled); this.publishSnapshot(); }
   private startRun(): void {
